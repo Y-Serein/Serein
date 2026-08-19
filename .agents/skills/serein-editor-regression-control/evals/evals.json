@@ -1,0 +1,41 @@
+{
+  "skill_name": "serein-editor-regression-control",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Serein 的大纲滚动又有问题，这个以前修过。我给了 v1.mp4：鼠标停在大纲条目附近，正文持续往反方向走。请找到问题并修复。",
+      "expected_output": "先查产品迭代日志、已知失败和 Git 历史；区分单击与滚轮/触控板；用时间采样和面板滚动边界测试证伪根因；只改正确的输入所有权边界；标注 Windows WebView2 状态并更新产品迭代日志。",
+      "files": ["docs/images/v1.mp4"]
+    },
+    {
+      "id": 2,
+      "prompt": "Ctrl+Z 又把 Serein 滚回开头，这个之前已经修过几次。不要只给方案，复现、修好并防止再回来。",
+      "expected_output": "回溯旧 undo/scroll 实现和回归提交；冻结 Rich/Plain/代码块及 selection 可见性语义；不让滚动层修改 history selection；覆盖可见与离屏目标、至少一个代码块路径、Windows 待验状态和产品日志回归关联。",
+      "files": ["tests/fixtures/rich-edit/Project_03_vibe-keyboard.txt"]
+    },
+    {
+      "id": 3,
+      "prompt": "同一个文件被其他软件修改、移动或删除时，Serein 不要静默覆盖；没本地修改就自动导入，本地改过就保留备份，保存时让我比较或选择覆盖。请按成熟产品方式实现并验证。",
+      "expected_output": "优先保护数据；区分 clean/dirty 与 modified/moved/deleted 状态；工作副本和冲突选择可恢复；验证部分失败和 Windows/Tauri 边界；不把浏览器检查当成真实文件系统终验；更新产品迭代日志。",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "我只是在 Windows release 里连续点击大纲，没有滚轮和触摸板。点末尾 sipeed_wiki 时第一次跳到前面的标题，第二次才可能正确，有时先正确又立刻跳回。先复现根因，再做最小修复，不能影响 Frontmatter、保存和其他编辑功能。",
+      "expected_output": "接受纯单击输入事实；分别验证 heading identity、selection、visibleRanges/coordsAtPos 和虚拟 height map；只由真实 scrollend/尺寸反馈驱动 view.scrollDOM，不可见才写、可见后只读；覆盖中部与末尾边界并采样 8 秒；Windows release 仍由用户终验；保护 Frontmatter 与数据路径。",
+      "files": ["docs/images/v3.mp4", "images/Project_00_Serein.txt"]
+    },
+    {
+      "id": 5,
+      "prompt": "源码已经把 MaxMeasurements 改了，但浏览器每次结果完全不变；自动化还越跑越多 Edge 页面。请判断是产品问题还是测试问题，并完成可复用的验证收口。",
+      "expected_output": "先用 HTTP 核对在线 Vite 模块，识别 stale HMR 而不是继续改产品；使用一次性 profile、精确 PID、finally 关闭 target 和服务，核对端口释放；不宽泛终止用户浏览器；如实区分 harness 失败与产品断言。",
+      "files": []
+    },
+    {
+      "id": 6,
+      "prompt": "带 tags/aliases/status 的文件一打开，Rich 同时显示属性条和 --- YAML；以前修过又回来了。请和大纲修复一起保护，但不要引入第二份 Markdown 或破坏 Source。",
+      "expected_output": "识别为 Rich/Source 表达边界而不是第二编辑器；Rich 原子隐藏完整 Frontmatter 并在必要时把初始 selection 移到正文，Source 保留原始 YAML且不显示属性条；同一 Markdown buffer 写回，覆盖切换、空正文和属性编辑；不把修复混入无关重构。",
+      "files": []
+    }
+  ]
+}

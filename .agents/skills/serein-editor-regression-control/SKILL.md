@@ -1,6 +1,7 @@
 ---
 name: serein-editor-regression-control
-description: Use this skill whenever working on Serein Rich Edit, Plain Edit, code block IME/undo/scroll/language controls/syntax highlighting, Milkdown/ProseMirror/CodeMirror behavior, Web Clipboard API removal, menu paste/copy/cut, Tab/Shift+Tab, Ctrl+A, Ctrl+Z scroll, window chrome/menu hover/drag behavior, minimalist sidebar/ribbon UI polish, Vault tag indexing, status: active/inactive filtering, or Windows release behavior that differs from Linux/browser checks. This skill is specifically for preventing browser-default behavior from leaking into the Serein desktop editor and for closing regressions with search/build/Windows verification.
+description: >-
+  Use this skill whenever working on Serein Rich Edit, Plain Edit, code block IME/undo/scroll/language controls/syntax highlighting, Milkdown/ProseMirror/CodeMirror behavior, Web Clipboard API removal, menu paste/copy/cut, Tab/Shift+Tab, Ctrl+A, Ctrl+Z scroll, window chrome/menu hover/drag behavior, minimalist sidebar/ribbon UI polish, Vault tag indexing, status: active/inactive filtering, repeated bugs that "were fixed before", user video evidence, or Windows release behavior that differs from Linux/browser checks. This skill is specifically for preventing browser-default behavior from leaking into the Serein desktop editor, tracing regressions through product history, freezing the real input action before diagnosis, and closing regressions with temporal/browser/Windows verification plus product iteration logging.
 ---
 
 # Serein Editor Regression Control
@@ -41,6 +42,7 @@ Before changing code, read:
 ```text
 AGENTS.md
 HANDOFF.md
+docs/PRODUCT_ITERATION_LOG.md
 docs/runbooks/PROJECT_MEMORY.md
 ```
 
@@ -69,6 +71,27 @@ Do not work in old prototype directories unless the user explicitly asks.
 - Do not claim success without verification. If Windows release was not tested, say so.
 - Keep changes minimal and reversible. Do not mix refactors into bug fixes.
 - Do not add unrelated UI entry points or debugging UI.
+
+## Repeated Regression And User Evidence Protocol
+
+Use this whenever the user says a bug was fixed before, provides a video, or reports that the same behavior keeps returning.
+
+Read `references/recurrence-control.md` completely before changing code. Its core gates are:
+
+1. Search `docs/PRODUCT_ITERATION_LOG.md`, `docs/runbooks/KNOWN_FAILURES.md`, `docs/runbooks/PROJECT_MEMORY.md`, and Git history for the same user-visible behavior.
+2. Freeze the real control input before diagnosis: single click, repeated click, wheel, touchpad inertia, drag, keyboard, focus transition, resize, or external file event.
+3. Separate visible evidence from hidden event state. A video proves the visual failure, not necessarily which input event or scroll owner caused it.
+4. Build a falsification test. If stronger stress input remains stable, withdraw the unsupported root-cause theory instead of patching it.
+5. Verify over time and at boundaries, not only immediately after the command. For scroll/navigation regressions, sample through at least 8 seconds when the video shows delayed drift.
+6. After a verified user-visible change, update `docs/PRODUCT_ITERATION_LOG.md`. Link the previous entry and classify the recurrence as an old root cause, deleted protection, missing coverage, or a new adjacent root cause.
+
+Do not create a second Skill for each recurrence. Add a protocol/reference/eval to this Skill when the behavior belongs to editor regression control.
+
+### Outline Reveal Convergence
+
+When an outline click lands on the wrong heading, succeeds only after repeated clicks, or reaches the right heading and then jumps away, read `references/outline-reveal-convergence.md` completely before changing code.
+
+Treat heading identity, editor selection, Rich viewport geometry, and the virtual height map as four separate facts. A correct source line or selection does not prove that the rendered heading is visible. Drive correction from real viewport feedback, stop writing as soon as the target is visible, verify the online Vite module before trusting browser results, and release every browser/service resource created by the test.
 
 ## Clipboard Regression Protocol
 
@@ -475,6 +498,7 @@ At the end of a long regression session, update:
 
 ```text
 HANDOFF.md
+docs/PRODUCT_ITERATION_LOG.md
 docs/runbooks/PROJECT_MEMORY.md
 ```
 
@@ -488,21 +512,28 @@ Use PROJECT_MEMORY for:
 - prompt templates
 - known pitfalls
 
+Use PRODUCT_ITERATION_LOG for:
+
+- user-visible behavior changes
+- approximate date and implementation boundary
+- verification and platform status
+- links between an old fix and a new recurrence
+
 ## Prompt Template
 
 Use this when the user wants the same level of rigor in one prompt:
 
 ```text
-你是 Serein 桌面编辑器回归修复负责人。请先读 AGENTS.md、HANDOFF.md、docs/runbooks/PROJECT_MEMORY.md 和 docs/runbooks/skills/serein-editor-regression-control/SKILL.md；如果项目有 preflight 就先跑。不要先猜，不要只修我指出的一个按钮。
+你是 Serein 桌面编辑器回归修复负责人。请先读 AGENTS.md、HANDOFF.md、docs/PRODUCT_ITERATION_LOG.md、docs/runbooks/KNOWN_FAILURES.md、docs/runbooks/PROJECT_MEMORY.md 和 .agents/skills/serein-editor-regression-control/SKILL.md；如果项目有 preflight 就先跑。不要先猜，不要只修我指出的一个按钮。
 
 目标：把 Serein 的编辑器行为从浏览器默认态收敛到桌面写作工具语义。Rich Edit、Plain Edit、代码块、普通文本、标题、列表、菜单命令、快捷键都要一致。
 
 请按“目标→状态→误差→控制动作→反馈→修正→验证→沉淀”推进：
-1. 先列当前事实：相关源码路径、工作区改动、已知 Windows release 反馈、可验证命令。
+1. 先列当前事实：相关源码路径、工作区改动、已知 Windows release 反馈、可验证命令。用户给视频时先冻结是单击、滚轮、触控板、拖动、键盘还是焦点切换；用户说“以前修过”时先查产品迭代日志、KNOWN_FAILURES 和 Git，说明旧根因及本次回归关系。
 2. 如果问题涉及粘贴/复制/剪切，必须全局搜索并消除主动 Web Clipboard API：navigator.clipboard、readText、writeText、execCommand("paste")、enable_clipboard_access；搜索范围包括 src、src-tauri、public、dist。
 3. 如果问题涉及 Tab/全选/撤销/光标滚动，必须同时检查 Rich Edit、Plain Edit、CodeMirror 代码块、ProseMirror selection 和 DOM selection，不允许只 patch 单一路径。
 4. 如果问题涉及 Vault 标签/索引，必须验证未打开文件、同层文件、保存后索引、status: active/inactive 过滤，不允许只验证当前打开文件。
 5. 每个修复只改最小共享根因，不做无关重构；完成后跑 npm run typecheck、npm run build、cargo check，并说明 Windows build/release 是否已验证。
 6. 若改到 Windows-only Rust/Tauri API，必须让 Windows build 验证；如果本机不能验证，必须查 API 定义并明确标注未实测。
-7. 完成后更新 HANDOFF、PROJECT_MEMORY，并沉淀新坑到 skill。
+7. 完成后更新 PRODUCT_ITERATION_LOG；长任务再更新 HANDOFF、PROJECT_MEMORY，并把可复用新坑沉淀到本 Skill。未提交、未发布、Windows 未验证必须明确标注。
 ```

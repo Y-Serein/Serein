@@ -2073,7 +2073,7 @@ function addWikiLinkMarks(
 function analyzeTyporaDocument(state: EditorState, options: TextBufferDecorationOptions) {
   const markdown = state.doc.toString();
   const analysis = analyzeTextBufferState(state);
-  const frontmatter = options.mode === "rich" && options.showFrontmatterTagRow
+  const frontmatter = options.mode === "rich"
     ? splitYamlFrontmatter(markdown)
     : null;
   const frontmatterEnd = frontmatter ? markdown.length - frontmatter.body.length : 0;
@@ -2340,22 +2340,7 @@ function buildTyporaActiveDecorations(state: EditorState): TyporaActiveDecoratio
   });
 
   if (frontmatterEnd > 0) {
-    const frontmatterActive = selectionTouchesRange(state, 0, frontmatterEnd);
-    analysis.lines.forEach((line) => {
-      if (line.from >= frontmatterEnd) return;
-      builder.add(line.from, line.from, Decoration.line({
-        class: frontmatterActive
-          ? "serein-buffer-frontmatter-source-line"
-          : "serein-buffer-frontmatter-source-line serein-buffer-hidden-line",
-      }));
-      if (!frontmatterActive) return;
-      line.richHiddenRanges.forEach((range) => addSyntaxOrHide(builder, range.from, range.to, options.mode));
-      if (options.mode !== "rich") {
-        line.syntaxRanges
-          .filter((range) => !line.richHiddenRanges.some((hidden) => hidden.from === range.from && hidden.to === range.to))
-          .forEach((range) => addMark(builder, range.from, range.to, "serein-buffer-md-syntax"));
-      }
-    });
+    builder.addAtomic(0, frontmatterEnd, Decoration.replace({}));
   }
 
   if (options.mode === "rich") {
@@ -2839,6 +2824,20 @@ function selectionClampedToDocument(selection: EditorSelection, documentLength: 
   );
 }
 
+function selectionOutsideRichFrontmatter(
+  selection: EditorSelection,
+  markdown: string,
+  options: TextBufferDecorationOptions,
+) {
+  if (options.mode !== "rich") return selection;
+  const frontmatter = splitYamlFrontmatter(markdown);
+  if (!frontmatter) return selection;
+  const frontmatterEnd = markdown.length - frontmatter.body.length;
+  const main = selection.main;
+  if (main.from >= frontmatterEnd || main.to > frontmatterEnd) return selection;
+  return EditorSelection.cursor(frontmatterEnd);
+}
+
 function extensionsForMode(options: TextBufferDecorationOptions) {
   return [
     textBufferDecorationOptions.of(options),
@@ -2871,12 +2870,132 @@ function markdownHeadingTargetFromPayload(payload: string | undefined): Markdown
   }
 }
 
-function revealTextBufferRange(view: EditorView, from: number, to: number) {
-  view.dispatch({
-    selection: EditorSelection.range(from, to),
-    effects: EditorView.scrollIntoView(from, { y: "start", yMargin: 56 }),
-  });
+const textBufferRevealMeasureKey = {};
+const textBufferRevealMeasureGeneration = new WeakMap<EditorView, number>();
+const textBufferRevealCleanup = new WeakMap<EditorView, () => void>();
+const textBufferRevealTopMargin = 56;
+const textBufferRevealMaxCorrections = 16;
+
+function revealTextBufferRange(
+  view: EditorView,
+  from: number,
+  to: number,
+  settleMeasuredViewport = false,
+) {
+  textBufferRevealCleanup.get(view)?.();
   view.focus();
+  const generation = (textBufferRevealMeasureGeneration.get(view) ?? 0) + 1;
+  textBufferRevealMeasureGeneration.set(view, generation);
+
+  if (!settleMeasuredViewport) {
+    view.dispatch({ selection: EditorSelection.range(from, to) });
+    view.requestMeasure({
+      key: textBufferRevealMeasureKey,
+      read(measuredView) {
+        if (textBufferRevealMeasureGeneration.get(measuredView) !== generation) return null;
+        return Math.max(0, measuredView.lineBlockAt(from).top - textBufferRevealTopMargin);
+      },
+      write(scrollTop, measuredView) {
+        if (textBufferRevealMeasureGeneration.get(measuredView) !== generation) return;
+        if (scrollTop !== null) measuredView.scrollDOM.scrollTop = scrollTop;
+      },
+    });
+    return;
+  }
+
+  const revealDocument = view.state.doc;
+  let correctionCount = 0;
+  let measurementPending = false;
+  let disposed = false;
+  let resizeObserver: ResizeObserver | null = null;
+  const viewWindow = view.dom.ownerDocument.defaultView ?? window;
+  const scrollFeedbackEvent = "onscrollend" in view.scrollDOM ? "scrollend" : "scroll";
+
+  const cleanup = () => {
+    if (disposed) return;
+    disposed = true;
+    resizeObserver?.disconnect();
+    view.scrollDOM.removeEventListener(scrollFeedbackEvent, requestRevealMeasure);
+    view.scrollDOM.removeEventListener("wheel", cleanup);
+    view.scrollDOM.removeEventListener("touchstart", cleanup);
+    view.scrollDOM.removeEventListener("pointerdown", cleanup);
+    view.contentDOM.removeEventListener("keydown", cleanup);
+    view.contentDOM.removeEventListener("beforeinput", cleanup);
+    view.contentDOM.removeEventListener("blur", cleanup);
+    viewWindow.removeEventListener("resize", cleanup);
+    if (textBufferRevealCleanup.get(view) === cleanup) {
+      textBufferRevealCleanup.delete(view);
+    }
+  };
+
+  function requestRevealMeasure() {
+    if (
+      disposed
+      || measurementPending
+      || textBufferRevealMeasureGeneration.get(view) !== generation
+    ) return;
+    measurementPending = true;
+    view.requestMeasure({
+      key: textBufferRevealMeasureKey,
+      read(measuredView) {
+        if (textBufferRevealMeasureGeneration.get(measuredView) !== generation) return null;
+        if (measuredView.state.doc !== revealDocument || from > measuredView.state.doc.length) {
+          return { cancel: true, targetVisible: false, scrollTop: null };
+        }
+        const targetDrawn = measuredView.visibleRanges.some(
+          (range) => from >= range.from && from <= range.to,
+        );
+        const coordinates = targetDrawn ? measuredView.coordsAtPos(from) : null;
+        const viewport = measuredView.scrollDOM.getBoundingClientRect();
+        const targetVisible = Boolean(
+          coordinates
+          && coordinates.bottom >= viewport.top + 8
+          && coordinates.top <= viewport.bottom - 8,
+        );
+        return {
+          cancel: false,
+          targetVisible,
+          scrollTop: targetVisible
+            ? null
+            : Math.max(0, measuredView.lineBlockAt(from).top - textBufferRevealTopMargin),
+        };
+      },
+      write(result, measuredView) {
+        measurementPending = false;
+        if (textBufferRevealMeasureGeneration.get(measuredView) !== generation) {
+          cleanup();
+          return;
+        }
+        if (!result || result.cancel) {
+          cleanup();
+          return;
+        }
+        if (result.targetVisible) return;
+        if (correctionCount >= textBufferRevealMaxCorrections) {
+          cleanup();
+          return;
+        }
+        correctionCount += 1;
+        if (result.scrollTop !== null) {
+          measuredView.scrollDOM.scrollTop = result.scrollTop;
+        }
+      },
+    });
+  }
+
+  textBufferRevealCleanup.set(view, cleanup);
+  resizeObserver = new ResizeObserver(requestRevealMeasure);
+  resizeObserver.observe(view.contentDOM);
+  view.scrollDOM.addEventListener(scrollFeedbackEvent, requestRevealMeasure);
+  view.scrollDOM.addEventListener("wheel", cleanup, { passive: true });
+  view.scrollDOM.addEventListener("touchstart", cleanup, { passive: true });
+  view.scrollDOM.addEventListener("pointerdown", cleanup, { passive: true });
+  view.contentDOM.addEventListener("keydown", cleanup);
+  view.contentDOM.addEventListener("beforeinput", cleanup);
+  view.contentDOM.addEventListener("blur", cleanup);
+  viewWindow.addEventListener("resize", cleanup);
+  view.dispatch({ selection: EditorSelection.range(from, to) });
+  requestRevealMeasure();
 }
 
 async function runTextBufferCommand(view: EditorView, command: EditorCommandSignal) {
@@ -2910,7 +3029,7 @@ async function runTextBufferCommand(view: EditorView, command: EditorCommandSign
       if (!requested) return false;
       const target = resolveMarkdownHeading(view.state.doc.toString(), requested);
       if (!target) return false;
-      revealTextBufferRange(view, target.start, target.end);
+      revealTextBufferRange(view, target.start, target.end, true);
       return true;
     }
     case "revealSourceRange": {
@@ -3131,6 +3250,7 @@ export function MarkdownTextBufferEditor({
 
     createStateRef.current = (markdown: string, options: TextBufferDecorationOptions, tabSize: number) => EditorState.create({
       doc: markdown,
+      selection: selectionOutsideRichFrontmatter(EditorSelection.single(0), markdown, options),
       extensions: [
         history(),
         markdownSupport({ base: markdownLanguage, codeLanguages: codeBlockLanguageData }),
@@ -3203,6 +3323,7 @@ export function MarkdownTextBufferEditor({
     onApiChangeRef.current?.(api);
     return () => {
       onApiChangeRef.current?.(null);
+      textBufferRevealCleanup.get(view)?.();
       view.destroy();
       if (viewRef.current === view) viewRef.current = null;
       createStateRef.current = null;
@@ -3212,8 +3333,15 @@ export function MarkdownTextBufferEditor({
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
+    const selection = selectionOutsideRichFrontmatter(
+      view.state.selection,
+      view.state.doc.toString(),
+      decorationOptions,
+    );
     view.dispatch({
+      selection,
       effects: modeCompartmentRef.current.reconfigure(extensionsForMode(decorationOptions) as Extension),
+      annotations: Transaction.addToHistory.of(false),
     });
   }, [decorationOptions]);
 
@@ -3250,9 +3378,14 @@ export function MarkdownTextBufferEditor({
     latestMarkdownRef.current = activeNote.markdown;
     setCurrentMarkdown(activeNote.markdown);
     measureTextBufferOperation("serein/editor/sync-markdown", () => {
+      const selection = selectionOutsideRichFrontmatter(
+        selectionClampedToDocument(view.state.selection, activeNote.markdown.length),
+        activeNote.markdown,
+        decorationOptions,
+      );
       view.dispatch({
         changes: { from: 0, to: view.state.doc.length, insert: activeNote.markdown },
-        selection: selectionClampedToDocument(view.state.selection, activeNote.markdown.length),
+        selection,
         annotations: [
           externalMarkdownUpdate.of(true),
           Transaction.addToHistory.of(false),

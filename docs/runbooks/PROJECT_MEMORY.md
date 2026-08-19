@@ -1,6 +1,6 @@
 # Serein Project Memory
 
-最后更新：2026-07-22 11:38
+最后更新：2026-08-18 19:10 CST
 
 ## 用户偏好
 
@@ -119,7 +119,7 @@ examples/complex-vault/
 
 - 正式目录是 `apps/serein-desktop/`。旧 `archive/ys-writer-desktop/` 仅作历史归档，实际工作要以当前目录为准。
 - `Serein_1.0.1_x64-setup.exe` 可能作为未跟踪安装包出现在仓库根目录；不要默认加入提交。
-- 当前没有 `docs/runbooks/KNOWN_FAILURES.md`。遇到重复问题时优先查 `docs/runbooks/PROJECT_MEMORY.md`、`HANDOFF.md` 和 `docs/runbooks/skills/`。
+- 当前没有 `docs/runbooks/KNOWN_FAILURES.md`。遇到重复问题时优先查 `docs/runbooks/PROJECT_MEMORY.md`、`HANDOFF.md` 和 `.agents/skills/`。
 - Windows 打包是关键验证面。WSL 的 `npm run build`、Linux `cargo check` 和源码搜索只能证明一部分，不能替代 `scripts\build_windows.ps1` 和 release `.exe` 手测。
 - Rich Edit 中 Tab/Shift+Tab、Ctrl+A、Ctrl+Z、粘贴、代码块内编辑都容易被浏览器默认行为、ProseMirror selection、CodeMirror selection 三套模型互相影响；修复时必须统一成编辑器语义。
 - Ctrl+Z 滚动修复不能在滚动层擅自改 ProseMirror selection。上一轮用“撤销后 selection 靠近文首就 restore 到撤销前位置”的补偿逻辑导致真实环境里无论在哪里撤销都跳文首；正确边界是 history 负责 selection，滚动层只判断当前 selection 是否可见并按需滚动。
@@ -129,7 +129,7 @@ examples/complex-vault/
 ### 下次一次性达到这个效果的提示词
 
 ```text
-你是 Serein 桌面编辑器回归修复负责人。请先读 AGENTS.md、HANDOFF.md、docs/runbooks/PROJECT_MEMORY.md 和 docs/runbooks/skills/serein-editor-regression-control/SKILL.md；如果项目有 preflight 就先跑。不要先猜，不要只修我指出的一个按钮。
+你是 Serein 桌面编辑器回归修复负责人。请先读 AGENTS.md、HANDOFF.md、docs/runbooks/PROJECT_MEMORY.md 和 .agents/skills/serein-editor-regression-control/SKILL.md；如果项目有 preflight 就先跑。不要先猜，不要只修我指出的一个按钮。
 
 目标：把 Serein 的编辑器行为从浏览器默认态收敛到桌面写作工具语义。Rich Edit、Plain Edit、代码块、普通文本、标题、列表、菜单命令、快捷键都要一致。
 
@@ -146,7 +146,7 @@ examples/complex-vault/
 ### 本次沉淀出的项目 skill
 
 ```text
-docs/runbooks/skills/serein-editor-regression-control/SKILL.md
+.agents/skills/serein-editor-regression-control/SKILL.md
 ```
 
 触发场景：
@@ -220,8 +220,8 @@ docs/runbooks/skills/serein-editor-regression-control/SKILL.md
 ## 跨项目设计沉淀
 
 - 通用设计方法论：`docs/design/PROJECT_DESIGN_PLAYBOOK.md`
-- 可复制到新项目的通用 skill：`docs/runbooks/skills/product-control-design/SKILL.md`
-- Serein release/bug triage skill：`docs/runbooks/skills/serein-release-control/SKILL.md`
+- 可复制到新项目的通用 skill：`.agents/skills/product-control-design/SKILL.md`
+- Serein release/bug triage skill：`.agents/skills/serein-release-control/SKILL.md`
 - 全局记忆：`/home/slam/.codex/memories/project_engineering_design_playbook.md`
 
 下次新项目不应照搬 Serein 的具体功能，而应复用它的判断标准：主矛盾优先、数据安全优先、主路径体验优先、UI 简洁克制、架构边界清楚、验证贴近真实风险。
@@ -268,7 +268,7 @@ docs/runbooks/skills/serein-editor-regression-control/SKILL.md
 ### 项目关键约束和坑新增
 
 - 当前正式目录是 `apps/serein-desktop/`，不是旧规则里的 `ys-writer-desktop`。
-- 2026-06-18 起当前仓库已有 `docs/runbooks/KNOWN_FAILURES.md`；重复问题必须先查该文件，再查 `HANDOFF.md`、`docs/runbooks/PROJECT_MEMORY.md` 和 `docs/runbooks/skills/`。
+- 2026-06-18 起当前仓库已有 `docs/runbooks/KNOWN_FAILURES.md`；重复问题必须先查该文件，再查 `HANDOFF.md`、`docs/runbooks/PROJECT_MEMORY.md` 和 `.agents/skills/`。
 - `python3 /home/slam/Sipeed/T_tools/agent_preflight.py --project typora` 可运行，但脚本内置路径仍指向 `/home/rv_nano/Sipeed/...`，会报告目标路径缺失；不要把这个误判为当前仓库不存在。
 - `rg` 在当前环境可能不可用；按全局习惯优先 `rg`，失败后直接退到 `grep/find`，不要卡住。
 - 代码块相关关键路径：
@@ -289,7 +289,7 @@ docs/runbooks/skills/serein-editor-regression-control/SKILL.md
 ### 下次一次性达到这轮效果的提示词
 
 ```text
-你是 Serein 桌面编辑器和发布回归负责人。请先读 AGENTS.md、HANDOFF.md、docs/runbooks/PROJECT_MEMORY.md，以及 docs/runbooks/skills/serein-editor-regression-control/SKILL.md；如果 preflight 可运行就跑，但不要被旧路径误导。请默认中文、直接、以结果为导向。
+你是 Serein 桌面编辑器和发布回归负责人。请先读 AGENTS.md、HANDOFF.md、docs/runbooks/PROJECT_MEMORY.md，以及 .agents/skills/serein-editor-regression-control/SKILL.md；如果 preflight 可运行就跑，但不要被旧路径误导。请默认中文、直接、以结果为导向。
 
 目标：收敛 Rich Edit/代码块/窗口 chrome/UI 细节到可发内测状态。不要只修我指出的一个现象，要保护已有小细节，避免新架构吃掉旧体验。
 
@@ -311,7 +311,7 @@ docs/runbooks/skills/serein-editor-regression-control/SKILL.md
 已将本轮流程沉淀到：
 
 ```text
-docs/runbooks/skills/serein-editor-regression-control/SKILL.md
+.agents/skills/serein-editor-regression-control/SKILL.md
 ```
 
 下次以下场景应触发该 skill：
@@ -401,7 +401,7 @@ docs/runbooks/skills/serein-editor-regression-control/SKILL.md
 ### 下次一次性达到这轮效果的提示词
 
 ```text
-你是 Serein Rich Edit Markdown 链接状态机修复负责人。请先读 AGENTS.md、HANDOFF.md、docs/runbooks/PROJECT_MEMORY.md、docs/runbooks/KNOWN_FAILURES.md，以及 docs/runbooks/skills/serein-rich-edit-markdown-links/SKILL.md；运行 preflight，但不要被旧 /home/rv_nano 路径误导。默认中文，直接、以结果为导向。
+你是 Serein Rich Edit Markdown 链接状态机修复负责人。请先读 AGENTS.md、HANDOFF.md、docs/runbooks/PROJECT_MEMORY.md、docs/runbooks/KNOWN_FAILURES.md，以及 .agents/skills/serein-rich-edit-markdown-links/SKILL.md；运行 preflight，但不要被旧 /home/rv_nano 路径误导。默认中文，直接、以结果为导向。
 
 目标：让 Rich Edit 的 Markdown link/autolink 行为接近 Typora：默认渲染 label 或 URL；普通点击在正文中临时展开源码方便编辑和复制；选区仍在链接内时保持展开；光标/焦点离开后收回；Ctrl/Cmd+点击才打开链接。
 
@@ -421,7 +421,7 @@ docs/runbooks/skills/serein-editor-regression-control/SKILL.md
 新增项目 skill：
 
 ```text
-docs/runbooks/skills/serein-rich-edit-markdown-links/SKILL.md
+.agents/skills/serein-rich-edit-markdown-links/SKILL.md
 ```
 
 下次以下场景应触发该 skill：
@@ -477,7 +477,7 @@ docs/runbooks/skills/serein-rich-edit-markdown-links/SKILL.md
 ### 下次一次性达到这轮效果的提示词
 
 ```text
-你是 Serein Rich Edit 光标/归一化回归修复负责人。请先读 AGENTS.md、HANDOFF.md、docs/runbooks/PROJECT_MEMORY.md、docs/runbooks/KNOWN_FAILURES.md，以及 docs/runbooks/skills/serein-rich-edit-cursor-stability/SKILL.md；运行 preflight，但不要被旧 /home/rv_nano 路径误导。默认中文，直接、以结果为导向。
+你是 Serein Rich Edit 光标/归一化回归修复负责人。请先读 AGENTS.md、HANDOFF.md、docs/runbooks/PROJECT_MEMORY.md、docs/runbooks/KNOWN_FAILURES.md，以及 .agents/skills/serein-rich-edit-cursor-stability/SKILL.md；运行 preflight，但不要被旧 /home/rv_nano 路径误导。默认中文，直接、以结果为导向。
 
 目标：定位并修复 Rich Edit 预览模式下输入字符后光标跳文末、跳文首、selection 丢失、页面不动但真实光标改变的问题。不要先做“保存光标再恢复”的治标方案。
 
@@ -497,14 +497,14 @@ docs/runbooks/skills/serein-rich-edit-markdown-links/SKILL.md
 新增项目 skill：
 
 ```text
-docs/runbooks/skills/serein-rich-edit-cursor-stability/SKILL.md
+.agents/skills/serein-rich-edit-cursor-stability/SKILL.md
 ```
 
 同时应更新/参考：
 
 ```text
-docs/runbooks/skills/serein-rich-edit-markdown-links/SKILL.md
-docs/runbooks/skills/serein-editor-regression-control/SKILL.md
+.agents/skills/serein-rich-edit-markdown-links/SKILL.md
+.agents/skills/serein-editor-regression-control/SKILL.md
 ```
 
 下次以下场景应触发 `serein-rich-edit-cursor-stability`：
@@ -721,7 +721,7 @@ localStorage.setItem("serein.experimentalTextBufferEditor", "1")
 ### 下次一次性达到本轮目标的提示词
 
 ```text
-请接手 Serein text-buffer 单编辑器稳定化。先读 AGENTS.md、HANDOFF.md、docs/runbooks/PROJECT_MEMORY.md、docs/runbooks/KNOWN_FAILURES.md，并使用 docs/runbooks/skills/serein-text-buffer-stability/SKILL.md。
+请接手 Serein text-buffer 单编辑器稳定化。先读 AGENTS.md、HANDOFF.md、docs/runbooks/PROJECT_MEMORY.md、docs/runbooks/KNOWN_FAILURES.md，并使用 .agents/skills/serein-text-buffer-stability/SKILL.md。
 
 目标：不是继续堆功能，而是把实验 text-buffer 变成能写字的 Typora-like 单编辑器基础路径。请按“目标→状态→误差→控制动作→反馈→修正→验证→沉淀”推进。
 
@@ -739,7 +739,7 @@ localStorage.setItem("serein.experimentalTextBufferEditor", "1")
 ### 本次沉淀出的项目 skill
 
 ```text
-docs/runbooks/skills/serein-text-buffer-stability/SKILL.md
+.agents/skills/serein-text-buffer-stability/SKILL.md
 ```
 
 触发场景：
@@ -822,7 +822,7 @@ docs/runbooks/skills/serein-text-buffer-stability/SKILL.md
 
 开工前必须：
 1. 阅读 AGENTS.md、HANDOFF.md、docs/runbooks/PROJECT_MEMORY.md、docs/runbooks/KNOWN_FAILURES.md。
-2. 使用 docs/runbooks/skills/serein-text-buffer-stability/SKILL.md。
+2. 使用 .agents/skills/serein-text-buffer-stability/SKILL.md。
 3. 运行 python3 /home/slam/Sipeed/T_tools/agent_preflight.py --project typora；知道它的旧路径映射可能失效，不能据此误判仓库。
 4. 检查 git status；禁止 reset/checkout/restore 覆盖现有 WIP。
 5. 代码基线以当前 main/b6fe725 为准，行为对照 93590e3；需要大范围比较时先建隔离 worktree。
@@ -866,7 +866,7 @@ UI 必须用干净 production preview/Playwright 验证：
 ### 本轮 skill 沉淀
 
 - 继续使用并增强现有 skill：
-  - `docs/runbooks/skills/serein-text-buffer-stability/SKILL.md`
+  - `.agents/skills/serein-text-buffer-stability/SKILL.md`
 - 不新建重复的“single-editor”skill，因为选择、大纲、语言控件、代码块退出和性能本质上属于同一个 text-buffer 稳定性闭环。
 - skill 新增重点：
   - 当前代码基线与稳定行为基线的区分。
@@ -877,7 +877,7 @@ UI 必须用干净 production preview/Playwright 验证：
   - 修改前失败复现、修改后同脚本反证。
   - Node ESM `.js` import、CodeMirror decoration/layout 等工程坑。
 - skill 的未来评估用例保存到：
-  - `docs/runbooks/skills/serein-text-buffer-stability/evals/evals.json`
+  - `.agents/skills/serein-text-buffer-stability/evals/evals.json`
 
 ## 2026-07-13 v13-v15 大纲滚动、pending fence、紧凑快捷键合作沉淀
 
@@ -959,7 +959,7 @@ UI 必须用干净 production preview/Playwright 验证：
 ### 下次想一次性达到本轮效果的推荐提示词
 
 ```text
-请接手 /home/slam/Project/Serein 的 Serein text-buffer 编辑器稳定化。先读 AGENTS.md、HANDOFF.md、docs/runbooks/PROJECT_MEMORY.md、docs/runbooks/KNOWN_FAILURES.md，并使用 docs/runbooks/skills/serein-text-buffer-stability/SKILL.md；运行 typora preflight，但不要被旧 /home/rv_nano 路径误导。
+请接手 /home/slam/Project/Serein 的 Serein text-buffer 编辑器稳定化。先读 AGENTS.md、HANDOFF.md、docs/runbooks/PROJECT_MEMORY.md、docs/runbooks/KNOWN_FAILURES.md，并使用 .agents/skills/serein-text-buffer-stability/SKILL.md；运行 typora preflight，但不要被旧 /home/rv_nano 路径误导。
 
 目标：修复大纲连续点击、Rich/Source gutter、正在键入的 Markdown fence 和紧凑设置 UI。先复现再修改，不能用 typecheck 或 Linux Chromium 通过替代 Windows 用户现象。
 
@@ -981,7 +981,7 @@ UI 必须用干净 production preview/Playwright 验证：
 
 ### 本轮 skill 沉淀方向
 
-- 继续增强现有 `docs/runbooks/skills/serein-text-buffer-stability/SKILL.md`，不创建重复 skill。
+- 继续增强现有 `.agents/skills/serein-text-buffer-stability/SKILL.md`，不创建重复 skill。
 - 新增触发范围：v13-v15、大纲看似跳动但停在旧标题、Source gutter 点击后才恢复、第三个反引号消失、pending fence 吞标题、快捷键四行、长期 HMR 假失败。
 - 新增核心流程：真实 scroll owner 诊断、虚构文件优先、pending fence 编辑状态机、冷启动反证、删除无效补偿。
 - 新增 eval：大纲外层滚动所有权；pending fence + 紧凑快捷键联合回归。
@@ -1045,7 +1045,7 @@ UI 必须用干净 production preview/Playwright 验证：
 ### 下次一次性达到这次效果的推荐提示词
 
 ```text
-请接手 /home/slam/Project/Serein 的 Serein Markdown 编辑器交互回归。先读 AGENTS.md、HANDOFF.md、docs/runbooks/PROJECT_MEMORY.md、docs/runbooks/KNOWN_FAILURES.md，并使用 docs/runbooks/skills/serein-text-buffer-stability/SKILL.md；运行 typora preflight，但知道它的 /home/rv_nano 旧路径会误报。
+请接手 /home/slam/Project/Serein 的 Serein Markdown 编辑器交互回归。先读 AGENTS.md、HANDOFF.md、docs/runbooks/PROJECT_MEMORY.md、docs/runbooks/KNOWN_FAILURES.md，并使用 .agents/skills/serein-text-buffer-stability/SKILL.md；运行 typora preflight，但知道它的 /home/rv_nano 旧路径会误报。
 
 目标：一次性复现、定位并修复代码块/引用/列表的空结构删除与退出，以及 Ctrl+C/Ctrl+X 系统剪贴板一致性。请按“目标→状态→误差→控制动作→反馈→修正→验证→沉淀”闭环推进，不要停在静态分析。
 
@@ -1073,7 +1073,7 @@ UI 必须用干净 production preview/Playwright 验证：
 
 ### 本轮 skill 沉淀
 
-- 继续增强 `docs/runbooks/skills/serein-text-buffer-stability/SKILL.md`，不创建重复 skill。
+- 继续增强 `.agents/skills/serein-text-buffer-stability/SKILL.md`，不创建重复 skill。
 - 新增触发：空代码块删不掉、引用/列表 Enter 产生 `>` 阶梯、菜单复制正常但 `Ctrl+C` 不进系统剪贴板、要求真实逐字输入复现。
 - 新增流程：keymap precedence、blank-vs-empty、显式结构事务、Tauri clipboard mock、异步剪切数据安全、测试 harness 故障分流。
 - 新增评估用例：结构块逐键退出与系统剪贴板双路径回归。
@@ -1136,7 +1136,7 @@ UI 必须用干净 production preview/Playwright 验证：
 ### 下次一次性达到本次效果的提示词
 
 ```text
-请接手 /home/slam/Project/Serein 的 Serein Markdown 编辑器交互回归。先完整阅读 AGENTS.md、HANDOFF.md、docs/runbooks/PROJECT_MEMORY.md、docs/runbooks/KNOWN_FAILURES.md 和 docs/runbooks/skills/serein-text-buffer-stability/SKILL.md，然后运行 python3 /home/slam/Sipeed/T_tools/agent_preflight.py --project typora。preflight 可能仍指向旧目录，当前真实仓库以 /home/slam/Project/Serein 为准。
+请接手 /home/slam/Project/Serein 的 Serein Markdown 编辑器交互回归。先完整阅读 AGENTS.md、HANDOFF.md、docs/runbooks/PROJECT_MEMORY.md、docs/runbooks/KNOWN_FAILURES.md 和 .agents/skills/serein-text-buffer-stability/SKILL.md，然后运行 python3 /home/slam/Sipeed/T_tools/agent_preflight.py --project typora。preflight 可能仍指向旧目录，当前真实仓库以 /home/slam/Project/Serein 为准。
 
 请按“目标→状态→误差→控制动作→反馈→修正→验证→沉淀”闭环推进。先真实复现，再改最小控制变量；修改后必须用同一脚本反证。不要用 typecheck/build 或“理论上”代替用户可见行为。
 
@@ -1151,7 +1151,7 @@ UI 必须用干净 production preview/Playwright 验证：
 
 ### 可复用 skill
 
-- 不创建第二套重复 skill；本次继续增强 `docs/runbooks/skills/serein-text-buffer-stability/SKILL.md`。
+- 不创建第二套重复 skill；本次继续增强 `.agents/skills/serein-text-buffer-stability/SKILL.md`。
 - 该 skill 已覆盖：先复现/同脚本反证、虚构文档、干净 Vite、selection/DOM/source/clipboard 联合取证、表格原子 replacement、隐藏 fence copy/cut 映射、系统剪贴板、Windows release 终验和 dirty worktree 保护。
 - 下次直接在提示词中点名该 skill 即可；若未来要评估触发率或对比新旧版本，再补 eval/benchmark，本轮不为了形式扩大范围。
 
@@ -1188,7 +1188,7 @@ UI 必须用干净 production preview/Playwright 验证：
 ### 本轮推荐提示词（一次性对齐）
 
 ```text
-请接手 /home/slam/Project/Serein。先读 AGENTS.md、HANDOFF.md、docs/runbooks/PROJECT_MEMORY.md、docs/runbooks/KNOWN_FAILURES.md，以及 docs/runbooks/skills/serein-text-buffer-stability/SKILL.md；再运行项目 preflight，并说明它是否指向了旧目录。默认中文，按“目标→状态→误差→控制动作→反馈→修正→验证→沉淀”闭环推进。
+请接手 /home/slam/Project/Serein。先读 AGENTS.md、HANDOFF.md、docs/runbooks/PROJECT_MEMORY.md、docs/runbooks/KNOWN_FAILURES.md，以及 .agents/skills/serein-text-buffer-stability/SKILL.md；再运行项目 preflight，并说明它是否指向了旧目录。默认中文，按“目标→状态→误差→控制动作→反馈→修正→验证→沉淀”闭环推进。
 
 当前目标是维护单一 CodeMirror Markdown 编辑器。先不要改代码：先用完全虚构文档复现并报告根因。若问题涉及表格，必须分别检查 CodeMirror 语法树与 Rich 自定义扫描器，真实逐字符输入 `|1|12|12|` 后回车，验证 header/separator/blank row；表格工具栏固定为网格行列、左/中/右对齐、`⋯`、删除。对齐按标准 Markdown 按列写回，只作用当前表格和当前列，不引入多单元格选区。
 
@@ -1199,7 +1199,7 @@ UI 必须用干净 production preview/Playwright 验证：
 
 ### 本轮 skill 决策
 
-- 不创建重复 skill。继续增强 `docs/runbooks/skills/serein-text-buffer-stability/SKILL.md`，因为它已经覆盖单编辑器、结构块、表格 widget、selection/history、Vite 回归和 Windows 终验。
+- 不创建重复 skill。继续增强 `.agents/skills/serein-text-buffer-stability/SKILL.md`，因为它已经覆盖单编辑器、结构块、表格 widget、selection/history、Vite 回归和 Windows 终验。
 - 新增内容应保持可执行：先确认/再改、表格实际运行路径、按列对齐、Frontmatter 重复诊断、最小表格输入、视觉与源码双重验证、交接沉淀。
 
 ## 2026-07-21 表格稳定检查点与数学公式方案 A
@@ -1286,12 +1286,12 @@ UI 必须用干净 production preview/Playwright 验证：
 
 完整可复制版本见：
 
-`docs/runbooks/skills/serein-sci-latex-math-convergence/references/one-shot-prompt.md`
+`.agents/skills/serein-sci-latex-math-convergence/references/one-shot-prompt.md`
 
 核心提示词：
 
 ```text
-请接手 /home/slam/Project/Serein 的 SCI/LaTeX 数学兼容和 Word 原生公式导出。先完整阅读 AGENTS.md、CLAUDE.md（若存在）、HANDOFF.md、docs/runbooks/PROJECT_MEMORY.md、docs/runbooks/KNOWN_FAILURES.md，以及 docs/runbooks/skills/serein-sci-latex-math-convergence/SKILL.md；运行 python3 /home/slam/Sipeed/T_tools/agent_preflight.py --project typora。
+请接手 /home/slam/Project/Serein 的 SCI/LaTeX 数学兼容和 Word 原生公式导出。先完整阅读 AGENTS.md、CLAUDE.md（若存在）、HANDOFF.md、docs/runbooks/PROJECT_MEMORY.md、docs/runbooks/KNOWN_FAILURES.md，以及 .agents/skills/serein-sci-latex-math-convergence/SKILL.md；运行 python3 /home/slam/Sipeed/T_tools/agent_preflight.py --project typora。
 
 按“目标→状态→误差→控制动作→反馈→修正→验证→沉淀”闭环推进。先汇报当前 HEAD、dirty worktree、现有数学语义链、用户复现文件和最小控制变量；诊断阶段不要先改代码。根因明确后自主做最小修复，不做无关重构，不恢复 KaTeX 或第二套内容/selection/history。
 
@@ -1306,7 +1306,7 @@ UI 必须用干净 production preview/Playwright 验证：
 
 ### 本轮沉淀出的项目 skill
 
-- 新增：`docs/runbooks/skills/serein-sci-latex-math-convergence/SKILL.md`。
+- 新增：`.agents/skills/serein-sci-latex-math-convergence/SKILL.md`。
 - skill 覆盖：标准数学语法边界、MathJax 动态字体、`\bm`、preamble 宏上下文、块公式 Markdown 装饰隔离、完整 LaTeX 外壳归一化、Rich/HTML/DOCX 单语义链、非法源码回退、Playwright 视觉证据、Word 终验和 dirty worktree 保护。
 - 附带一次性提示词和 4 个 eval 提示。当前是可用草案，尚未运行 with-skill/baseline benchmark；后续如需优化触发率，再按 skill-creator 流程做量化迭代。
 
@@ -1361,9 +1361,9 @@ UI 必须用干净 production preview/Playwright 验证：
 
 ### 下次一次性达到这个效果
 
-- 完整提示词维护在：`docs/runbooks/skills/serein-sci-latex-math-convergence/references/one-shot-prompt.md`。
-- 公式收敛流程维护在：`docs/runbooks/skills/serein-sci-latex-math-convergence/SKILL.md`。
-- 评估样例维护在：`docs/runbooks/skills/serein-sci-latex-math-convergence/evals/evals.json`。
+- 完整提示词维护在：`.agents/skills/serein-sci-latex-math-convergence/references/one-shot-prompt.md`。
+- 公式收敛流程维护在：`.agents/skills/serein-sci-latex-math-convergence/SKILL.md`。
+- 评估样例维护在：`.agents/skills/serein-sci-latex-math-convergence/evals/evals.json`。
 - 下次只需替换复现文件、截图、参考 DOCX、Word/WPS 版本和 Windows 缩放比例，不要重新描述整套历史。
 - 当前 skill 是可直接使用的项目本地流程，已补充 Word/WPS typography、OMML n-ary、无表格编号和 140% 验收；尚未跑 with-skill/baseline benchmark，因此称为“可用稳定草案”，不称为量化最优版本。
 
@@ -1423,8 +1423,885 @@ UI 必须用干净 production preview/Playwright 验证：
 
 ### 下次一次性达到这次效果
 
-- 主流程：`docs/runbooks/skills/serein-mermaid-rendering-convergence/SKILL.md`。
-- 完整可复制提示词：`docs/runbooks/skills/serein-mermaid-rendering-convergence/references/one-shot-prompt.md`。
-- 回归提示草案：`docs/runbooks/skills/serein-mermaid-rendering-convergence/evals/evals.json`。
+- 主流程：`.agents/skills/serein-mermaid-rendering-convergence/SKILL.md`。
+- 完整可复制提示词：`.agents/skills/serein-mermaid-rendering-convergence/references/one-shot-prompt.md`。
+- 回归提示草案：`.agents/skills/serein-mermaid-rendering-convergence/evals/evals.json`。
 - 下次只需提供新的截图、复现 Markdown、当前安装包时间和期望对标软件；不要重新尝试固定尺寸、CSS 盲调或只验证 HMR。
 - 当前 skill 是“用户安装版验收过的可用稳定草案”；尚未运行 with-skill/baseline benchmark，不称为量化最优版本。
+
+## 2026-07-31 Serein UI “实际落地”理解失败与合作记忆
+
+### 本轮真实结论
+
+- 本轮没有获得用户通过的新 UI 方案。独立概念稿和基于浏览器 demo DOM 的样式覆盖稿都被用户否定，不能把它们写成“方向已确认”或“实际预览已完成”。
+- 用户所说的“实际”不是“看起来像产品”、不是“使用了 React DOM”，也不是“布局坐标没有被 CSS 改动”。它指用户当前真正要交付和使用的 Serein 现场：同一正式应用版本、同一真实工作区/文档、同一面板状态与尺寸、同一运行环境，以及能直接进入正式代码的改动路径。
+- `?demoVault=serein` 可以验证组件存在、主题令牌和浏览器布局，但它的英文示例文档、demo 文件树、浏览器环境和 Tauri 能力都不等于用户当前产品现场。以后不得再把 demo 截图称为“实际落地效果”。
+- `out/` 中的 HTML、CSS 注入和截图只属于研究证据。用户要求“真实要放进去”时，必须进入 `apps/serein-desktop/` 的正式实现并用真实应用验证，不能用一张独立网页替代。
+
+### 用户偏好（多轮反复调整后的稳定结论）
+
+- 用户非常重视设计层级纪律。平台/场景、布局、主题、风格、视觉系统和组件效果是不同层级；当前只授权其中一层时，不得顺手修改后续层。布局任务只处理区域关系，主题任务只处理场景母题，风格才是简约、科技、复古、编辑设计等表达语言。
+- “主题”回答进入了什么世界，例如苔庭标本室、雨后工作舱；“风格”回答如何表达，例如简约风、编辑风、工业风。不能用主题名称冒充风格，也不能用颜色名字代替主题。
+- 用户接受明确、有记忆点的视觉母题，但反感没有画面证据的命名。称为“纸面/文艺”，必须在表面材质、页面边界、排版节奏和环境关系中真实出现；只换衬线字体或暖白背景不算。
+- 用户明确要求场景色系连续。深色外壳必须搭配同色系暗编辑区；菜单栏、编辑栏、侧栏、图谱和浮层不能像来自不同产品。用户曾对统一暗色编辑框后的方向给出约 90 分评价，这是颜色连续性的稳定正例。
+- 用户反感通用后台、卡片堆叠、霓虹光效和“为了高级而高级”的装饰。高级感应来自完整布局比例、一级表面明度、精确边界、真实内容、选中/焦点/弹层状态和贯穿整个工作区的少量锚点。
+- 用户希望先大量学习已经上线的成熟产品，再做转译。调研必须找到真实工作区或组件状态，不能只看 Dribbble、营销首屏、Logo、主题色或抽象设计系统。
+- 用户认可的参考分工：Bear/Ulysses 用于写作框架与内容优先；Capacities 用于正文和知识关系；Raycast/Linear 用于暗色表面和精确组件；Heptabase 用于空间模式。参考只提取关系和方法，不能把多款产品的皮肤拼贴到同一页。
+- 用户倾向先看一张完整页面并评分，通过后再扩展；不接受一开始同时做很多主题、组件或流程页面。左侧控制说明要短，导航命名要干净，不能用大段文字解释本应由画面证明的关系。
+- 用户的截图和真实运行反馈优先级高于 AI 的自证。即使自动化证明 DOM、坐标和尺寸一致，只要用户指出那不是当前真实产品，就必须停止宣称“实际”，先查版本、数据、运行环境和现场差异。
+
+### 从错误里学到的最佳实践
+
+1. 开始 UI 工作前先做“现场取证”，而不是先画图：记录 executable/build、Git commit、窗口尺寸、系统缩放、真实工作区、当前文档、面板开关/宽度、颜色模式和同屏截图。
+2. 把授权层级写成一句可验证的锁定语句，并分别列出可变项与不可变项。例如只改主题时，内容、DOM、面板数量、顺序、尺寸、交互和数据全部锁定。
+3. 建立证据等级：用户当前正式应用与真实数据 > 同版本 Tauri runtime > Windows release > 本地 Vite 实现 > demo Vault > 静态 HTML/概念图。低等级证据不能冒充高等级交付。
+4. “真实预览”必须来自正式实现路径。需要先看图时，可以在正式主题令牌或受控分支中改动，再由同一实际页面截图；不要另建独立 HTML 重写内容和布局。
+5. 前后对比必须使用同一版本、同一文档、同一窗口、同一面板状态和同一滚动位置。只比较颜色不同但内容/布局不同的截图没有评审价值。
+6. 先检查整体层次，再检查组件效果。编辑区宽度、面板重量和主次关系没有成立时，按钮阴影、圆角、发光和纹理只会掩盖问题。
+7. 调研每个成品时记录：第一眼顺序、网格、一级表面、色相链、组件边界、信息密度、适配点和禁止照搬项。只列产品名称不算完成调研。
+8. 用户说“停”“先做一个”“不要创造”时，要立即收缩范围。不得继续生成多个主题、扩展功能或用新的创作替代用户要求的真实参考与实际适配。
+9. UI 验证必须包含用户能看到的结果，但截图来源也必须写清。浏览器 demo 的截图只能标记为 demo；未在 Windows/Tauri/release 验证时必须明确未验证。
+10. 失败稿要保留为禁止路径的证据，但不要把它继续美化、部署或写入正式设计基线。最新用户反馈为“不实际”时，下一轮第一步是重新取得真实现场，而不是继续调色。
+
+### 项目关键约束和坑
+
+- 正式交付物始终是 `apps/serein-desktop/`。`examples/`、`archive/`、`out/` 和 demo Vault 都不能替代正式实现。
+- 当前工作区已有多来源未提交修改，包括用户搜索快捷键 WIP、`moss` 主题和相关文件。禁止 reset、restore、checkout、批量覆盖、`git add .` 或把无关改动混入提交。
+- 数据安全、Vault 读写、Rich/Plain Edit、保存、链接、代码块、表格、图片、selection 和撤销语义优先于视觉调整。主题/组件任务不得顺手改编辑器行为。
+- demo Vault 在浏览器中存在 Tauri `invoke` 目录读取错误和 404；它可以做前端烟测，但不能证明真实文件系统、窗口、字体和 WebView2 表现。
+- Windows release `.exe` 和用户实际工作区是桌面视觉的最终证据。Linux 类型检查、Vite、Chromium 和静态截图只属于前置验证。
+- 当前中心编辑器、中心图谱和右知识栏同时打开时会压缩正文，尤其在 1080 宽度。是否改变这一布局必须作为独立布局决策，不能夹在主题或组件效果中处理。
+- `moss / 苔庭标本室` 已进入正式代码但仍未 commit/push，也没有本轮用户对新参考适配的通过。不要把主题存在等同于最终 UI 已验收。
+- `out/serein-ui-reference-study/index.html` 属于失败的概念重构；`actual-preview.css` 和 `capture-actual.mjs` 属于 demo DOM 覆盖实验。三者均不得直接升级为正式产品基线。
+
+### 下次一次性达到正确效果
+
+- 项目本地流程：`.agents/skills/serein-ui-real-interface-adaptation/SKILL.md`。
+- 可复制提示词：`.agents/skills/serein-ui-real-interface-adaptation/references/one-shot-prompt.md`。
+- 评估用例：`.agents/skills/serein-ui-real-interface-adaptation/evals/evals.json`。
+- Skill 的核心不是保证一次产生满分审美，而是强制先取得真实现场、锁定授权层级、禁止伪造内容/布局、用正式实现和同场景前后截图闭环。
+- 当前 Skill 已创建为“项目本地可用草案”；本轮未运行 with-skill/baseline benchmark，因此不能称为量化最优版本。
+
+## 2026-07-31 视频动效到真实 UI 控件的收敛与模板化决策
+
+### 本轮真实结果
+
+- 用户最终明确认可 `out/ui-motion-calibration/native-components.html?v=15` 的 Home 和 Object Bookmark 连续效果，并确认这是要的方向。通过点不是“画面像视频”，而是它们已经成为可点击、状态驱动、可发业务事件的真实控件，同时保留参考视频中的对象变化、材质和节奏。
+- 当前两类模板定义为：组合导航控件 `ObjectMorphDock`（Home、History、Check）和独立状态控件 `ObjectMorphBookmark`。History/Check 尚未实现，不得写成已完成。
+- 组件模板将来接入 `/home/slam/Project/Serein_Tools/apps/ui-lab`：第 4 步选择、预览、点击和评分；第 5 步受控编辑尺寸、节奏、材质、颜色、灯光和降级；第 6 步验证并导出 Manifest。第一轮不承诺完整 React/Tauri 源码生成。
+
+### 用户偏好（多轮反复调整后的稳定结论）
+
+- 用户说“1:1”时主要指最终可见效果、节奏和质感，不要求复刻视频播放器的镜头语言。应复制对象本身的形变和状态叙事，删除放大 Dock、镜头推进、自动播放等不属于控件语义的效果。
+- 用户把“质感”和“节奏感”视为两个独立硬指标。只有造型相似但阶段一闪而过不合格；只有时长正确但材质、轮廓、空间关系粗糙也不合格。
+- 用户不接受以代码中的 `duration`、单张截图或内部 progress 证明完成，实际连续录屏和用户浏览器反馈优先。
+- 用户要类似 React Bits、Eldora UI、21st.dev 的可嵌入控件：有 props、状态、事件、键盘语义和生命周期，而不是视频、GIF、自动播放演示或只有视觉的按钮壳。
+- Home 不允许为了模仿参考视频而放大整个 Dock；房屋只能在自己的图标区域内变化。Home、History、Check 必须使用相同点击区域和接近相同的光学包围盒，不能因 Canvas 一样大就宣称图标一样大。
+- History/Check 应继承 Home 的设计方法：二维符号变成有业务含义的空间物件，再通过动作完成语义反馈；不接受无意义的旋转、缩放、弹跳或发光。
+- Bookmark 的必要节奏是：标签 → 成盒 → 文件盒明确停留 → 蓝色标签 → 数字变化。中间文件盒必须真的看得见，不能直接切换终态。
+- 网页产品除公开 Landing Page 外，默认使用白色/近白色主视图；结构主要由白、浅灰、边界、间距和排版建立，只保留一个主要强调色及必要语义色，不刻意堆多色、渐变和发光。
+- 用户会直接指出“不懂质感”“毫无优化”，这种反馈应作为测量误差而不是态度问题。AI 必须回到参考视频、用户录屏、实际尺寸和时间轴找证据，不能用审美解释反驳可见事实。
+
+### 从错误里学到的最佳实践
+
+1. 浏览器环境必须与用户一致。旧实现读取 `prefers-reduced-motion: reduce` 后直接跳终态，导致 AI 默认 Playwright 看见完整动画、用户 Edge 只看见一帧。动效组件必须提供显式 `motionMode: full | reduced | auto`，验收页用 `full`，生产默认可用 `auto`，测试三种模式。
+2. 先验证“实际播放了多少帧”，再讨论 easing。用 `page.emulate_media(reduced_motion="reduce")`、连续录屏和约 30fps 阶段采样测量真实耗时；不能把 JS 标称时长当用户可见时长。
+3. 动画期间重复点击要有明确策略。本轮选择忽略重复点击，保证 Bookmark 首次 2770ms 时间轴完整走完；以后如改为排队，也必须可测试，不能默认中断。
+4. 视频参考要先拆成“控件语义”和“影片叙事”。镜头推进、整体缩放和剪辑只服务展示，不应进入可复用控件；对象形变、材质、灯光、状态停留和数字反馈才属于组件。
+5. 小图标质感不能靠材质参数盲调。40–70px 范围内，roughness、轻微色差常被抗锯齿和录屏码率吞掉；优先控制轮廓、挤出深度、窗口/孔洞层次、固定正交取景、接触关系和光学尺寸。
+6. 统一尺寸要比较可见像素包围盒和视觉重量，不只比较 DOM/Canvas 尺寸。每个 variant 应记录 idle、transition、settled 三态 bounds，Dock 和点击区域必须零漂移。
+7. 缓存也是视觉验证的一部分。修改模块后使用版本查询参数或干净端口，先检查服务实际返回的新源码；不要在旧 HMR/旧模块上继续调 CSS。
+8. 模板化时分开四层：业务状态与事件、时间轴和阶段、渲染器/几何、主题/尺寸 tokens。这样同一语义可替换 Three.js、SVG 或 CSS renderer，而不用重写业务 API。
+9. UI Lab 中“全局组件效果”和“具体组件模板”不是同一概念。Home/Bookmark 应进入独立 registry，不能塞进现有 `componentEffectId`；第 4 步锁组件模板，第 5 步才开放允许的参数。
+10. 外部组件只能作为加速起点。21st.dev、React Bits、Eldora UI、Magic UI、Aceternity UI、Cult UI、Kokonut UI、shadcn/ui 可复制/安装；接入前仍要审计许可证、依赖、React/样式栈、可访问性、reduced-motion、包体积和低性能降级。Detail、MotionSites、Design Spells、Awwwards、Landbook、Design Everywhere、Best Designs on X、Bento Grids 主要是参考源，Variant 是探索/生成源。
+
+### 项目关键约束和坑
+
+- 正式 Serein 仍是 `apps/serein-desktop/`；本轮通过的控件位于被 Git 忽略的 `out/ui-motion-calibration/`，只能称为浏览器原型和模板研究，不能称为已进入正式产品。
+- Serein 当前有 19 项用户 WIP，包含快捷键、便签、主题和文档改动。禁止 reset、restore、checkout、批量覆盖或 `git add .`；未来落地必须逐文件隔离。
+- `Serein_Tools` 是独立仓库 `/home/slam/Project/Serein_Tools`。其 UI Lab 当前只有 React 18、Vite、TypeScript、Lucide，没有 Three.js、Motion 或 Tailwind；增加生产依赖前要说明影响并确认。
+- Serein_Tools 六阶段已经固定：目标端、布局骨架、主题与风格、视觉与组件、受控编辑、验证导出。不得为本次组件另造平行流程，也不得把组件选择提前混入主题步骤。
+- UI Lab 当前只支持预览、评分、Tokens/Manifest/CSS 审查包，没有完成 Web/Tauri/Expo 独立源码生成器。不得把“能在 UI Lab 点击”表述为“已导出可发布应用”。
+- WebGL/Three.js 组件必须有 `reduced`、低性能和不支持 WebGL 时的降级合同；Windows Edge/WebView2、移动端和 release 仍是最终验证层。
+- 用户认可的是当前完整连续效果，不代表 History/Check 设计、统一尺寸或 UI Lab 集成已经通过。每个新 variant 都要重新录屏和评分。
+
+### 下次一次性达到这次效果
+
+- 项目本地流程：`.agents/skills/serein-motion-component-templating/SKILL.md`。
+- 可复制提示词：`.agents/skills/serein-motion-component-templating/references/one-shot-prompt.md`。
+- 评估提示：`.agents/skills/serein-motion-component-templating/evals/evals.json`。
+- Skill 的目标是强制从参考视频和用户录屏中提取对象语义、真实时间轴和光学边界，再生产成可复用状态组件，并用用户环境的连续证据验收。
+- 当前 Skill 是基于本轮用户通过结果形成的项目本地草案；尚未运行 with-skill/baseline benchmark，不称为量化最优版本。
+
+## 2026-07-31 v16 Object Morph 组件接入独立 Serein_UI_Lab
+
+### 最终结果
+
+- 用户明确确认 v16 的 Home、History、Check 和 Bookmark 全部保持不变，并授权接入独立项目 `/home/slam/Project/Serein_UI_Lab`。
+- `src/motion-components/` 已成为具体动效组件 registry：`ObjectMorphDock` 与 `ObjectMorphBookmark`。React/DOM 保留 button、ARIA、Enter/Space、焦点和业务事件；Three.js 只负责视觉，并通过动态 import 延迟加载。
+- UI Lab 第 4 步负责组件选择、真实交互与三级评分；第 5 步只开放 `scale / durationScale / exposure / motionMode`；第 6 步把组件合同、tokens、版本和评分写入 Manifest/Design Tokens。具体模板没有并入全局 `componentEffectId`。
+- 唯一新增生产依赖为 `three@^0.185.1`。构建生成独立 runtime chunk；WebGL 失败时保留 DOM 行为并切换 CSS 轮廓降级。当前仍只导出审查包和 Manifest，不宣称生成完整 React/Tauri/Expo 工程。
+
+### 验证证据
+
+- `npm run typecheck`、`npm run build` 通过；Vite 只有 Three.js runtime chunk 超过 500 kB 的体积警告。
+- Linux Chromium 专项结果：full 三项 1465/1499/1500ms；auto 三项 1478/1499/1500ms；auto + 系统 reduce 207/198/217ms；显式 reduced 184/208/241ms；Bookmark 2822ms。
+- 重复点击不重启、Enter 可操作、按钮 94×84、Canvas 112×76、Dock/按钮/Canvas 零漂移、console/page errors 为 0；Manifest 包含 `native-components/v16` 与 `object-morph-three/16`。
+- 原 desktop/web/mobile 六阶段 smoke 已加入 registry、键盘、重复点击、尺寸稳定和 Manifest 回归检查，并通过。
+
+### 后续边界
+
+- 正式 Serein `apps/serein-desktop` 没有接入这些组件；它们属于独立网页产品 UI Lab。
+- 仍需用户在自己的浏览器、系统缩放和显卡环境复验；Windows Edge/WebView2 和真实移动设备尚未验证。
+- 正式 UI Lab 挂载不允许保留权限、所有者或时间戳。继续采用 `/tmp` 工作副本验证后，以显式文件清单、无元数据复制和 checksum 对比回写；不要把 `bin-links=false` 固化进产品配置。
+
+## 2026-07-31 Serein UI Lab 独立产品身份收敛
+
+### 本轮结果
+
+- `Serein_UI_Lab` 不再在当前界面或活跃规则/计划中显示为 `ySerein Tools / Serein-Tools` 的子项目。页面 title/description、顶部品牌、左栏版本区和产品计划统一为 `Serein UI Lab`。
+- 旧 `Serein-Tools` GitHub 链接已移除。新仓库没有 remote，因此不伪造仓库地址，也不继续显示未经当前仓库证明的 `Open source · MIT` 入口。
+- 活跃架构文档的仓库结构已从 `Serein_Tools/apps/ui-lab` 改为独立 `Serein_UI_Lab/` 根目录，并补入 `motion-components/`；AGENTS 与 MVP 技术边界已记录 Three.js 是唯一新增且按需加载的生产依赖。
+- 项目本地 `ui-design-control` 不再要求读取旧 `Serein_Tools/C_context/MEMORY.md`；当前产品事实以独立项目的 `docs/design/ui_lab_project_plan.md` 最新覆盖决策为准。
+
+### 必须保留的兼容与历史边界
+
+- 不迁移 `localStorage` key `yserein-ui-lab-v1`、Manifest schema `yserein.ui-lab/0.3`、Tokens schema `yserein.design-tokens/0.3` 和 renderer 历史字符串 `@yserein/ui-lab`，避免破坏已有研究状态和审查工具。
+- README 的迁移来源说明、项目计划中的旧验证命令与历史研究结果保留；身份清理不能变成批量改写历史。
+- Serein 桌面应用 `apps/serein-desktop` 本轮没有修改；UI Lab 继续是独立静态 Web 产品，不接入 OCR、TypeLab、Agent API、Tauri 或数据库。
+
+### 验证与回写经验
+
+- 工作副本 `/tmp/serein-ui-lab-integration.a5g27d` 在身份收敛后通过 `npm run typecheck`、`npm run build`、1440×900 Python Playwright 身份/布局 smoke 和项目原有 desktop/web/mobile 六阶段 smoke。
+- 身份 smoke 覆盖 title、description、品牌文案、旧仓库链接负向搜索、页面/品牌盒无溢出、Stage 1→2 和兼容 localStorage 写入；截图为 `/tmp/serein-ui-lab-identity-1440x900.png`，console/page errors 为 0。
+- 首次身份断言失败来自 Playwright `inner_text()` 返回 CSS 大写后的可见文本，不是产品文案错误；源文案断言应使用 `text_content()`。沙箱内端口监听失败也属于 harness 环境，沙箱外一次性服务通过后才能判断产品。
+- 正式挂载仍使用显式文件清单和 `rsync -rR --no-perms --no-owner --no-group`，不使用 `--delete` 或时间戳保留。回写后 checksum 相同且 `rsync -rRnic` 无差异。
+
+### 当前边界
+
+- 独立仓库仍是 `main`、无 commit、tag、remote 或 push，GitHub 当前不可见。
+- 正式目录仍无 `node_modules`；预览运行自已验证工作副本，正式源码与回写清单一致。不要为了挂载限制把 `bin-links=false` 写入产品配置。
+- Linux Chromium 通过不能替代用户自己的浏览器、Windows Edge/WebView2 或真实移动设备；用户仍需走 Stage 4→6 做最终视觉反馈。
+- UI Lab 当前只导出审查包、Manifest、Tokens 和 CSS；Web/Tauri/Expo 完整源码生成器仍未完成，不能宣称已经生成可发布产品工程。
+
+## 2026-07-31 Object Morph Navigation 第一批扩展
+
+### 最终结果
+
+- 新增独立模板 `ObjectMorphNavigation`，包含 Search / Library / Settings。没有把三项塞进冻结的 v16 `ObjectMorphDock`，因为六项会破坏 462×160 Dock、94×84 命中区和 112×76 Canvas 的既有合同。
+- 三项都采用业务语义驱动的空间形变：Search 为镜片→光学镜组→焦平面收束→命中；Library 为书脊→空间书架→抽取目标书→索引归位；Settings 为齿轮→校准机构→刻度调节→卡入设定点。
+- 模板保留 full/auto/reduced、动画中忽略重复点击、Enter/ARIA、CSS fallback、`motion:navigate` 和 `motion:complete`。旧 Home/History/Check/Bookmark 的运行逻辑未修改。
+
+### 验证证据
+
+- `npm run typecheck`、`npm run build` 通过；最终 desktop/web/mobile 六阶段 smoke 通过。
+- 专项浏览器记录：full 三项 1479/1466/1480ms，auto 1488/1498/1469ms，reduced 149/169/163ms；每项完整经过五个命名阶段，重复点击只产生一次 navigate/complete，Enter、ARIA、尺寸零漂移与 console/page errors 均通过。
+- 连续 WebM 为 `/tmp/serein-navigation-proof/object-morph-navigation.webm`，结构化报告为 `/tmp/serein-navigation-proof/report.json`，中间态截图为同目录下 `search-mid.png`、`library-mid.png`、`settings-mid.png`。
+- 正式 `/home/slam/Project/Serein_UI_Lab` 用 10 文件显式 rsync 清单回写，无 `--delete`、不复制 dist/node_modules/临时证据；checksum dry-run 无差异。正式目录仍无 node_modules，验证执行于内容一致的 `/tmp` 工作副本。
+
+### 新增工程边界
+
+1. 历史 `MotionDestination` 必须继续只表示 Home / History / Check；新增模板使用 `NavigationDestination`，跨模板内部运行时才使用 `MotionControlDestination`。不要为方便扩大旧公开类型并迫使冻结组件跟改。
+2. Three.js renderer 销毁会调用 `forceContextLoss()`。如果 motionMode、durationScale 或 exposure 变化触发重建，不能在同一 canvas 上重新创建 WebGL renderer；新组件应给 renderer 相关 token 生成 canvas key，先换画布再销毁旧上下文。
+3. reduced 模式的阶段只有约 150ms，Python/Node 外部轮询可能漏帧。要在页面内用 MutationObserver 或 requestAnimationFrame 采集 `data-motion-phase`，不能把测试调度漏采误判为阶段缺失。
+4. 完整 smoke 只覆盖基础注册和主路径，不等于三项动效质量验证。每批新组件都要增加专项连续测试、关键帧和录像，并由用户在自己的浏览器最终评分。
+
+## 2026-07-31 Serein UI Lab 五步产品重定义与终版重构
+
+### 当前覆盖旧定义的产品结论
+
+- 旧六阶段研究流程不再定义产品。唯一有效流程是：`平台 → 风格 → 布局 → 主题 → 导出`。
+- 唯一有效公式是：`平台 × 组件风格 × 有效布局 × 主题参数 → 可用于 Serein 的 UI 标准`。
+- “风格”明确等于组件风格，包含形态、材质反应、状态、反馈和动效语法；不能再用普通颜色、视觉标签或主题方向冒充风格。
+- 删除用户可见的“视觉与组件”、独立“受控编辑”、独立“验证”、评分、基线版本和 Inspector。主题参数直接在主题步骤编辑，验证自动发生在导出步骤。
+- 当前两套风格系列：`spatial-object-morph`（Dock + Navigation）和 `folded-state-morph`（Bookmark）。它们是组件库的正式起点，不是把学到的组件随便塞进模板页。
+- 布局候选必须改变真实信息架构。当前固定为每个平台 3 个：Desktop focus/workspace/canvas，Web workspace/docs/onboarding，Mobile task/feed/media。旧大量 renderer 仅作为底层资产保留，不全部暴露。
+
+### 产品与视觉实现
+
+- 新产品壳定位为“精密材质工作室”：石墨连续外壳、横向五步导航、温和明亮选择面和大型真实样本舞台。高级感来自明度层级、留白、材质、接触阴影和真实组件，不来自后台栏栅、紫色渐变、霓虹或卡片堆。
+- 风格步骤直接运行真实 `ObjectMorphDock`、`ObjectMorphNavigation` 和 `ObjectMorphBookmark`，保留 DOM、键盘、ARIA、状态机、业务事件、reduced-motion 和 CSS fallback。
+- 主题只保留雨石工作舱、雾银档案、暖纸手稿三个清楚的材质/配色系统；颜色、字体、密度、圆角、层次和 motion mode 在同一步直接调整。
+- 导出 Manifest `yserein.ui-lab/0.3`、Tokens `yserein.design-tokens/0.3` 和 Theme CSS。localStorage key `yserein-ui-lab-v1` 保持不变，旧六阶段状态显式迁移。
+
+### 验证与回写证据
+
+- 隔离副本 `/tmp/serein-ui-lab-integration.a5g27d` 通过 `node --check tools/smoke_ui_lab.cjs`、`npm run typecheck`、`npm run build`。构建只有动态 Three.js runtime chunk 566.06 kB 的阈值警告。
+- 新 Playwright smoke 通过五步模型、旧标签负向搜索、三端九布局、两套真实组件状态、主题自定义与刷新持久化、三个真实下载、旧状态迁移、reduced-motion、1440×900 与 1080×720。
+- 1440×900 与 1080×720 页面无溢出，console/page errors 为 0；折叠状态点击后 Bookmark 保存与计数 35→36 正常。
+- 正式 `/home/slam/Project/Serein_UI_Lab` 只回写 9 个明确文件，不使用 `--delete`，不复制 dist/node_modules/截图。正式文件与验证副本 SHA-256 完全一致。
+- 正式 Serein `apps/serein-desktop` 未改。以后将 UI 标准适配到 Serein 必须另开任务，遵循真实界面取证和设计层锁定，不得把 UI Lab 预览冒充已落地桌面产品。
+
+## 2026-08-01 Serein UI Lab 单行白色产品壳与风格派生布局
+
+### 覆盖上一版的最终产品结论
+
+- UI Lab 顶部只能是一个稳定导航对象：品牌、五步流程、项目名和动作在同一条 64px 白色圆角顶栏中。把品牌栏、流程栏和预览工具栏叠成两到三道横栏，会直接挤压内容并形成后台工具感。
+- 产品壳、决策面板、预览舞台、风格样本与浮动组件必须使用同一套白色实体、圆角、留白和接触阴影语言。上方圆角实体、下方全宽直线分栏属于主题冲突，不能靠换颜色解决。
+- 风格不是布局之外的装饰层。主流程 renderer 必须由 `styleSeriesId × layoutId × platform` 共同派生；同一布局切换风格时，表面关系、状态容器、导航命中区与真实组件都必须变化。
+- 当前 renderer 合同为 `style-derived/1.0`：`spatial-object-morph` 使用稳定命中区、圆形/胶囊关系和空间连续性；`folded-state-morph` 使用标签、叠层纸面和收纳式状态容器。`ObjectMorphDock` 与 `ObjectMorphBookmark` 只作为风格页参考母体，产品 renderer 必须使用 `template-derived/1.0` 组件家族，不能直接嵌入母体。
+- 主题只负责颜色、字体、密度、圆角、层次与动效策略。当前亮色基线是雾银档案、暖纸手稿、雨后白雾；主题不得替代风格派生。
+- 导出合同新增 `style-binding`，共 8 项验证。Manifest 必须输出 `layout.renderer=style-derived/1.0`、`layout.derivedFrom=<style id>` 和总 renderer 字符串。
+
+### 用户反复调整后形成的稳定偏好
+
+- 用户要的是“有质感的产品”和可复用的 UI 标准，不是主题颜色生成器、架构名词展览或大量相似模板。
+- 风格等于组件风格：形态、材质、状态、反馈和动效语法共同构成风格。主题只是配色、字体、密度、圆角和层次，不能把换颜色称为新风格。
+- 布局必须由风格向外生长。一个 80 分组件放进无关的通用后台布局，整体仍不成立；组件语法必须影响导航、容器、信息拓扑和导出合同。
+- 用户反感“只把学到的组件加进去就结束”。参考和组件学习的目的，是提炼设计关系并生成完整产品语言，而不是把样例控件摆进陈列页。
+- 用户反感多层横向 chrome、冗余品牌栏、后台式线性分割和古董软件感。网页产品默认应把稳定导航压缩为一个对象，参考 Mobbin/Linear 的信息压缩方式，但不复制品牌皮肤。
+- 用户要求视觉语言连续：顶部圆角实体、下部直线分栏，或黑色外壳配白色无关卡片，都属于系统冲突。圆角、表面、阴影、边界和命中区要贯穿全页。
+- 用户希望 AI 先学习成熟官网和真实产品，再给出自己的完整判断；不接受等他逐条截图指出问题。参考的价值是关系、层级和节奏，不是 Logo、颜色或局部造型复刻。
+- 用户接受直接反驳，但反驳必须建立在代码、截图、DOM、运行版本或产品模型证据上，并提供替代方案及利弊。
+- 用户重视一次收敛。任务进入完整重做后，中间不需要反复请求评分或用“不是最终版”降低责任；应在隔离副本完成闭环后交付正式结果。
+- 用户不接受自动化绿色替代肉眼结果。页面可编译、DOM 存在都不能证明视觉成立；最终必须看连续交互和真实截图。
+
+### 本项目关键约束和坑
+
+- `Serein_UI_Lab` 是独立 Web 项目，不属于 `Serein_Tools`，也不是 `apps/serein-desktop` 的设置页。任何 UI Lab 重构都不得顺手修改正式 Serein 桌面应用。
+- 唯一产品流程为 `平台 → 风格 → 布局 → 主题 → 导出`；不要恢复视觉与组件、受控编辑、独立验证、评分、基线版本或 Inspector。
+- 九个布局 ID、localStorage key `yserein-ui-lab-v1`、Manifest `yserein.ui-lab/0.3` 与 Tokens `yserein.design-tokens/0.3` 是兼容边界。
+- 主流程使用 `src/style-layouts/StyleDerivedPreview.tsx`；`PreviewCanvas` 和 `src/templates/` 中旧 renderer 只作为历史资产和元数据来源，不能重新成为通用换皮层。
+- Three.js 只负责组件视觉。button、focus、keyboard、ARIA、状态机和业务事件必须留在 DOM；WebGL 失败与 reduced-motion 下仍要可操作。
+- 正式目录所在文件系统可能拒绝 npm bin-link 的 chmod；安装依赖使用本轮验证过的 `npm ci --bin-links=false`，但不要写入 package 配置。
+- 项目 Playwright 可能寻找旧 Chromium 缓存。先判断 executable 缺失是否只是 harness 问题，再显式使用已安装 Chromium；不要为了 smoke 擅自升级依赖。
+- 正式回写使用隔离副本、显式文件清单、无 `--delete` 的 rsync 与 checksum/dry-run；Serein 工作区有大量 WIP，禁止 reset、restore、checkout、批量覆盖或 `git add .`。
+- 5184 必须最终由正式 `Serein_UI_Lab` 目录启动；临时副本服务只能作为验证阶段，不能写成最终运行状态。
+
+### 验证与失败经验
+
+1. DOM 存在不等于可见。移动端第一轮自动化只断言 `[data-style-derived-preview]` 存在，截图却是空设备壳；应同时断言关键内容层 bounding box。根因是隐藏 grid 首项后 auto-placement 把 body 放进 0px 行。
+2. 浏览器截图仍是 UI 验收门禁。类型检查、构建和 DOM smoke 均通过时，截图发现的高度链错误仍属于阻断项，不能以自动化绿色掩盖。
+3. 风格与布局绑定需要正向与差异断言：固定 `layoutId`，依次切换两套 `styleSeriesId`，验证 `data-style-series` 更新、风格专属 surface grammar 出现，并点击对应的派生导航、动作、卡片、列表和开关。产品 renderer 中参考母体数量必须为 0。
+4. 正式项目所在文件系统不支持 npm 创建 bin-link 时的 `chmod`。首次 `npm ci` 会 `EPERM`；可临时执行 `npm ci --bin-links=false`，但不要把该环境参数固化到 package 配置。项目脚本直接调用包内 JS，不依赖 `.bin`。
+5. 项目 Playwright 与本机缓存浏览器版本可能不同。smoke 若只因旧 executable 路径不存在而失败，可显式设置 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` 指向已安装版本；不要因此下载或升级依赖。
+6. 正式回写继续使用显式文件清单、`rsync -rR --no-perms --no-owner --no-group` 和 `rsync -rRnic` 复核；不得使用 `--delete`，不得触碰 Serein 桌面 WIP。
+
+### 当前验证基线
+
+- 正式 `/home/slam/Project/Serein_UI_Lab` 已安装锁定依赖，并从该目录运行 `http://127.0.0.1:5184/`。
+- 正式目录 `npm run typecheck`、`npm run build` 与完整 smoke 通过；console/page errors 为 0。
+- smoke 覆盖单行顶栏、两套风格、Desktop/Web/Mobile 九个派生布局、风格页参考母体、产品页派生组件家族交互、8 项导出合同、localStorage 迁移、reduced-motion、1440×900 与 1080×720。
+- 构建仍有动态 Three.js runtime chunk 566.06 kB 超过 500 kB 阈值的非阻断警告。
+- UI Lab 仓库仍无 commit、tag、remote 或 push；正式 Serein `apps/serein-desktop` 本轮未修改。
+
+### 下次一次性达到本轮效果的提示词
+
+```text
+你是 Serein UI Lab 的产品定义、界面设计和浏览器验收负责人。请先完整阅读：
+- /home/slam/Project/Serein/AGENTS.md
+- /home/slam/Project/Serein/HANDOFF.md
+- /home/slam/Project/Serein/docs/runbooks/PROJECT_MEMORY.md
+- /home/slam/Project/Serein/docs/runbooks/KNOWN_FAILURES.md
+- /home/slam/Project/Serein/.agents/skills/serein-ui-lab-style-derived-convergence/SKILL.md
+然后运行 preflight，并检查 Serein 与 /home/slam/Project/Serein_UI_Lab 的 Git 状态。保护 Serein 现有 WIP，不要 reset、restore、checkout、批量覆盖、commit 或 push。
+
+目标：把 UI Lab 做成有质感、可复现、可导出的网页产品，不是后台模板、配色工具或组件陈列页。唯一产品模型是：
+平台 → 风格 → 布局 → 主题 → 导出
+平台 × 组件风格 × 有效布局 × 主题参数 → UI 标准
+
+硬约束：
+1. 风格等于组件风格，必须包含形态、材质、状态、反馈与动效语法；主题只负责颜色、字体、密度、圆角和层次。
+2. 布局必须由 styleSeriesId × layoutId × platform 派生。同一布局切换风格时，表面关系、状态容器、导航命中区和真实组件必须明显变化，不能只换颜色或圆角。
+3. 品牌、五步导航、项目名和动作放进一条白色圆角顶栏；不要二栏、三栏 chrome。决策区、预览舞台与样本使用统一白色对象语言。
+4. 参考 Mobbin、Linear 等成熟网页时，只提取信息压缩、层级、留白和组件关系，不复制品牌皮肤；不要用通用后台、卡片堆、霓虹、渐变或文案解释制造高级感。
+5. Object Morph 只在风格证据页作为参考母体运行；产品 UI 必须由母体语法派生导航、动作、卡片、列表、开关和输入，且不得挂载原始 Dock/Bookmark。派生组件的 DOM 语义、键盘、ARIA、事件与 reduced-motion 必须保留。
+6. 先在 /tmp 隔离副本实现；类型检查和构建后必须用 Playwright 截图检查 1440×900、1080×720、Desktop/Web/Mobile、两套风格的同一布局、真实组件点击和 console/page errors。
+7. 自动化必须同时检查 DOM 与关键内容 bounding box，防止“DOM 存在但内容高度为 0”。导出必须验证 style-derived/1.0 和 layout.derivedFrom。
+8. 全部通过后才按显式文件清单回写正式 Serein_UI_Lab，不使用 --delete；正式目录重新 typecheck/build/smoke，并让 5184 最终来自正式目录。
+
+请按“目标→状态→误差→控制动作→反馈→修正→验证→沉淀”推进。不要把半成品交给我，也不要等我逐项指出明显冲突。最终只报告可访问地址、改变了什么、验证证据、真实限制和 Git 状态。
+```
+
+## 2026-08-01 Serein UI Lab 产品主页与共享配方
+
+### 覆盖旧入口的产品结论
+
+- UI Lab 默认必须先呈现独立产品主页，用户主动点击后才进入 `#/studio`。直接把五步控制面板作为根页面，会让产品退化成内部工具。
+- 产品主页不能是与功能脱节的营销壳。主页必须复用当前真实 `StyleDerivedPreview` 和配方状态，展示可工作的产品结果、五步方法与真实导出合同。
+- 主页与 Studio 只能有一份 `LabState` / `localStorage` 状态。返回主页再进入 Studio 时，平台、风格、布局、主题和项目名必须保持，路由只切换视图。
+- `平台 → 风格 → 布局 → 主题 → 导出` 不是五个平级模块。每一步都要明确“继承上游 → 本步影响”，底部五段实时配方链持续显示完整因果结果并支持回跳。
+- 平台是链条起点，没有上游；第 1 步标签应为“项目命题”，不能机械显示“继承上游”。
+
+### 视觉与交互结论
+
+- 主页使用编辑出版式排版、克制的大标题、宽留白、深色真实产品舞台和长页节奏建立成熟产品身份；Studio 继续使用单行白色产品栏和白色对象工作面。两者角色不同，但共享矿物绿、字体层级和真实 renderer。
+- 主页首屏必须同时回答“这是什么、会得到什么、从哪里进入”，下半页再解释五步关联、方法和交付；不能堆通用卡片、假 dashboard 或概念截图制造高级感。
+- Studio 的高级感不应靠继续堆装饰，而应来自决策连续性：上游摘要、实时预览、底部配方链和导出验证都读取同一份状态。
+
+### 验证与回写证据
+
+- 隔离副本 `/tmp/serein-ui-lab-home-studio.3YPSeE` 通过 `npm run typecheck`、`npm run build` 和完整 Playwright smoke；构建仍只有 Three.js runtime 566.06 kB 的既有体积警告。
+- smoke 覆盖产品主页、主页 → Studio、Studio → 主页 → Studio 状态保持、五步共享配方、三端九布局、两套风格、主题编辑、三个真实下载、旧状态迁移、reduced-motion、1440×900 与 1080×720。
+- 已目测主页首屏、完整长页、平台、布局、风格、主题和导出截图；双视口无横向溢出，console/page errors 为 0。
+- 正式 `/home/slam/Project/Serein_UI_Lab` 只用 10 文件显式清单回写，没有 `--delete`，没有复制 `node_modules`、`dist`、截图或 smoke 输出；`rsync -rRnic` 无差异。
+- 正式目录重新通过 typecheck、build 与完整 smoke；验证后 5184 已停止。正式 Serein `apps/serein-desktop` 没有被本轮修改。
+- UI Lab 仓库仍无首个 commit、tag、remote 或 push；Linux Chromium 已验证，Windows Edge/WebView2 与真实移动设备仍未验证。
+
+## 2026-08-01 Serein UI Lab 参考模板派生组件家族
+
+### 覆盖旧“嵌入组件”定义的最终结论
+
+- 用户所说的纸页、房子是参考模板母体。目标不是把它们放进最终布局，而是提取其中的形态、状态、反馈与动效语法，生成可复用组件家族。
+- 正确产品链路固定为：`reference template → grammar → template-derived/1.0 component family → style-derived/1.0 product renderer`。
+- `ObjectMorphDock` / `ObjectMorphBookmark` 只允许出现在风格证据页。产品 renderer 中 `[data-motion-component]` 与 `[data-embedded-style-control]` 必须为 0；“母体存在/可点击”不能再作为产品采用该风格的证据。
+- 产品采用风格的正向证据是：同一 renderer 至少覆盖导航、动作、卡片、列表、开关、输入等多个组件种类，且它们共享相同的表面、状态与反馈语法。
+- 空间母体派生稳定命中区、空间连续性、柔和接触和语义形变；折叠母体派生页签、叠层、状态保留和物理因果。折角只能表达悬停、选择、完成或保存状态，不能默认复制到所有控件。
+
+### 实现与验证证据
+
+- `StyleDerivedPreview.tsx` 已移除产品布局内的 `ObjectMorphDock` / `ObjectMorphBookmark`，九布局改由语义 DOM 的派生导航、图标动作、主按钮、指标/选择卡、列表、开关、输入和滑杆组成。
+- 每个产品 renderer 输出 `data-component-family="template-derived/1.0"`、`data-family-source` 和 `data-family-control`；Manifest/Tokens 记录 `referenceTemplates`、`componentFamily` 与 `familyRenderer`。
+- smoke 对三端九布局逐一断言：至少 8 个派生控件、至少 4 类组件、原始母体数量为 0；并真实点击导航、动作、指标卡、列表与开关，检查 ARIA/状态变化。
+- 正式 typecheck/build/smoke 通过；正式截图目测覆盖主页、折叠家族、Web 分步引导与 Mobile 媒体资料库，console/page errors 为 0，无页面溢出、内容塌陷、母体漂浮或折角泛滥。
+- 正式构建仍有 Three.js runtime chunk 566.06 kB 超过 500 kB 的既有非阻断警告。Windows Edge/WebView2 与真实手机仍未验证。
+
+### 新增失败经验
+
+1. reduced-motion 测试不应硬编码某个布局的具体导航 id。应选择当前 renderer 的语义导航并检查 `aria-current`，验证降级合同而非文案内容。
+2. 正式磁盘源码更新不代表长期 Vite 进程一定提供新模块。本轮 5184 仍返回含旧 Dock/Bookmark 的转换源码，导致正式 smoke 与磁盘/构建矛盾；精确停止旧 PID 并从正式目录冷启动后通过。
+3. 遇到“磁盘有 `template-derived/1.0`、浏览器没有”时，先比较 `http://127.0.0.1:5184/src/...` 的在线模块与磁盘源码，再决定是否改产品；不要把旧 HMR 缓存误判为代码回归。
+4. 正式交付必须同时证明：显式文件清单回写无差异、5184 来源是正式目录、在线模块是当前版本、正式 smoke 通过。任一缺失都不能称为完成。
+
+## 2026-08-01 Serein UI Lab 全界面组件系统、工作台铺满与流程去重
+
+### 覆盖旧结论的产品边界
+
+- 选择参考组件/风格的意义是生成一整套界面语法，不是让少量按钮、卡片长得像母体。窗口栏、关闭/返回、添加、菜单、页面容器、导航、动作、卡片、列表、状态和输入必须共享同一模板语法。
+- 之前“至少 8 个派生控件、4 种类型”只能证明局部数量，无法防止窗口 chrome、页面面层和系统动作保持通用样式，因此已废止。新门禁是平台完整角色集合 + 至少 12 个派生控件/5 类组件 + 代表动作真实状态验证。
+- Desktop/Web 必须包含 window-chrome、close、add、menu、page-surface；Mobile 必须包含 window-chrome、back、add、menu、page-surface。Canvas 仍只负责视觉，系统动作必须是可聚焦的语义 button，保留 ARIA 与受控状态。
+- Desktop/Web renderer 必须动态占满 `.preview-stage` 剩余宽高，不能限制为中央小模型；Mobile 保持设备比例，但使用完整可用高度。验收同时比较 stage 与 renderer bounding box，不只数 DOM。
+- Studio 的 `平台 → 风格 → 布局 → 主题 → 导出` 只能在顶部出现一次。更早“底部五段实时配方链”结论已被用户明确否定，`RecipeChain` 及其 CSS 已删除，smoke 强制重复流程数量为 0。
+
+### 实现和验证证据
+
+- `StyleDerivedPreview.tsx` 的两套风格已同时派生窗口/页面系统与内容组件系统；空间风格使用稳定圆形命中区、柔和接触与连续反馈，折叠风格使用折角、页签、叠层与状态保留。
+- `.preview-stage` 已移除大留白和 920px 上限；`.product-sample-wrap` 与 Desktop/Web renderer 使用完整剩余空间。
+- 正式 `npm run typecheck`、`npm run build` 通过；构建仍只有 Three.js runtime 566.06 kB 超过 500 kB 的非阻断警告。
+- 正式 Playwright smoke 通过：主页、全界面组件系统、单一流程、工作台铺满、三端九布局、导出、旧状态迁移、reduced-motion 和 1440×900/1080×720；console/page errors 为 0。
+- 正式截图肉眼确认：无底部重复流程，无中央小模型，折叠风格覆盖窗口栏/页面/系统动作，Mobile 使用完整工作台高度。
+- 正式服务从 `/home/slam/Project/Serein_UI_Lab` 冷启动在 `http://127.0.0.1:5184/`，Studio 为 `http://127.0.0.1:5184/#/studio`；临时 5185 验证服务已停止。
+
+### 新增失败经验
+
+1. “组件数量达标”不等于“整套 UI 学习了该组件”。必须按窗口、页面、系统动作和内容控件的角色集合验收，否则少量局部控件会掩盖周边界面仍是通用模板。
+2. 预览在 DOM 中存在不等于工作台利用率合格。固定 max-width 与大 padding 会让真实 renderer 退化成模型展柜，必须用实际宽高差值验收。
+3. 同一五步语义在顶部与底部重复，不会增强因果，只会增加界面噪声和空间成本。当顶部已是唯一流程导航时，下方只保留当前步的局部因果说明。
+4. Playwright 缺失旧 Chromium executable 属于 harness 失败，应显式使用已安装版本，不擅自下载/升级。正式挂载若拒绝测试下载复制，将 `UI_LAB_SMOKE_OUT_DIR` 指向 `/tmp`，不修改产品文件系统权限。
+
+## 2026-08-01 Serein UI Lab v17-v6 视觉主矛盾与合作沉淀
+
+### 用户偏好与反复确认的产品判断
+
+- 用户验收的是自己在真实网址里看到的结果，不是代理“看起来很好”、typecheck、DOM 数量或 smoke 通过。最终目标是“让我看到好的”，内部验证只能排除回归，不能代替视觉认可。
+- 用户要求始终抓主要矛盾。视觉任务的主矛盾是组件模板是否真正生成整套界面，不是零散按钮、文案、颜色、圆角或局部小 bug。
+- “房子/纸页”是参考模板，不是要嵌入布局的标志物。选择模板的意义是生成一整套形态、材质、状态、反馈和动效规则，并覆盖窗口栏、关闭/返回、添加、菜单、页面容器、导航、动作、卡片、列表、输入与状态。
+- 用户反复否决“母体摆件 + 通用后台”。即使摆件可点击、动效漂亮，只要周围界面仍是另一套语言，就等于没有采用模板。
+- 用户要成熟产品层级：先有自己的产品主页，点击后才进入功能 Studio；功能模块前后必须因果关联，不能像独立卡片陈列。
+- Studio 只保留顶部 `平台 → 风格 → 布局 → 主题 → 导出`。同一语义不能在底部、页脚或浮层再次出现。
+- Desktop/Web 预览必须动态占满工作台可用面积；Mobile 保持设备比例但使用完整可用高度。不能把真实界面缩成中央模型，周围留大面积空白。
+- 用户对质感、层次、材质与动效节奏敏感，反感“灰白后台”“黑底白卡”“到处贴折角”等表面化高级感。
+- 浏览器操作必须给出完整网址；本地地址必须写 IP，例如 `http://127.0.0.1:5186/...`，不能只说“浏览器里看”“localhost”或只报端口。
+- 用户允许直接反驳，但必须给出源码、截图、录屏、尺寸、日志等证据，并说明替代方案和利弊。
+- 不知道精确模型 SKU 就明确说不知道。当前只能确认 Codex、基于 GPT-5，不能为了迎合声称是 `GPT-5.6-sol`。
+
+### 从本轮错误里学到的最佳实践
+
+1. 先定义“模板生成规则”，再画布局。正确链路是：
+
+   ```text
+   reference template
+     → form/material/state/feedback/motion grammar
+     → template-derived component family
+     → style-derived product topology
+     → theme tokens
+   ```
+
+   反过来先画普通后台、再给卡片加样式，必然只得到换皮。
+
+2. 自动化指标必须对应用户的视觉因果。控件数量、DOM 差异、ARIA 和点击通过只能证明工程合同；还必须用截图判断第一眼阅读顺序、材质主次、表面拓扑和模板辨识度。
+3. 用户说“没改进”时，不要继续微调同一模板。先比较前后截图，判断是产品模型、信息架构、视觉语言还是运行缓存错误；若核心 DOM 与拓扑没变，应承认只是局部换内容。
+4. v17 的巨大 `SIGNAL MAP` 不是加载问题，源码确实硬编码 SVG 曲线。遇到“可能是加载”必须先查源码和在线模块，不能把产品错误归因给用户环境。
+5. 空间对象语法不等于整屏黑色。v5 的黑壳 + 白卡仍像后台。更有效的翻译是浅色对象场、黑色悬浮 Dock/窗口动作、黄铜对象、稳定命中区与强接触阴影。
+6. 折页语法不等于每个控件都画折角。更有效的翻译是索引脊、主纸页、叠层详情页；折角、页签和折痕只在悬停、选中、完成、保存或层级变化处出现。
+7. 组件系统不能被压成微缩后台。组件应有足够尺寸展示 idle/active/settled、材质关系和动效阶段；在 1920×774 下必须直接看到完整状态与 motion ledger。
+8. 静态截图不足以证明动效。连续录制真实点击，检查组件外框是否稳定、中间态是否有可见帧、重复点击策略、语义状态和 console/page errors。
+9. 浏览器脚本也可能走错路径。本轮第一次把选择模板后的自动组件系统又点了一次“继续”，误截成布局页；必须按真实状态机逐步核对页面标题和 DOM，再解释截图。
+10. smoke 应从产品主页进入。把 `#/studio` 当测试入口会正确触发“未打开主页”，这是 harness 参数错误，不是产品失败。
+11. 响应式不能靠隐藏关键组件过关。本轮 1080×720 把输入区域 `display:none`，完整 smoke 抓到“input disappears”；正确修法是压缩两列和内部留白，保留组件合同。
+12. 每次视觉改动先在隔离候选服务使用带版本查询的 URL，例如 `?v=component-system-v6`，排除旧 HMR/缓存；用户认可后才回写正式 5184。
+13. `/tmp` 适合隔离验证，不适合作为长期交付。HANDOFF 必须记录候选目录、正式写回清单、网址的临时性和候选可能丢失的风险。
+14. 不要拿“我看过截图”替代用户看到的结果。代理目测只用于在发给用户前淘汰明显裁切、空白、重复语义和通用后台；用户仍是最终视觉裁决者。
+
+### 项目关键约束和坑
+
+- Serein UI Lab 是独立 Web 项目 `/home/slam/Project/Serein_UI_Lab`；`apps/serein-desktop` 是正式 Serein 桌面应用。本任务禁止顺手修改桌面应用。
+- Serein 主仓库已有大量用户 WIP。禁止 reset/restore/checkout、批量覆盖、`git add .`、自动 commit 或 push。
+- 正式 UI Lab 当前所有文件仍未跟踪，没有 commit、tag、remote 或 push；GitHub 不可见。
+- 正式服务约定为 `http://127.0.0.1:5184/`；候选端口必须明确标成临时。交付前必须证明 5184 的进程来源是正式目录且在线模块与磁盘一致。
+- 当前 v6 仅在 `/tmp/serein-ui-lab-family.5HqVgu`；基于 v5 候选，未来正式写回需要显式同步 3 个文件：`StyleDerivedPreview.tsx`、`style-derived-preview.css`、`smoke_ui_lab.cjs`。
+- 产品模型固定为 `平台 × 组件风格 × 布局 × 主题 → 导出`。验证属于导出，不新建第六步；主题只在风格派生之后调 token，不能定义组件语法。
+- 房子/纸页母体只允许出现在风格证据页；产品 renderer 中原始 motion component 数量必须为 0。
+- renderer 保持 `data-renderer="style-derived/1.0"`、`data-component-family="template-derived/1.0"`、style/layout/platform 绑定属性。
+- Desktop/Web/Mobile 各 3 个有效布局。新增布局必须改变信息拓扑或任务路径，不能把卡片位置变化包装成新布局。
+- Canvas/WebGL 只负责视觉；语义、键盘、焦点、ARIA、业务事件与 reduced-motion 必须保留在 DOM。
+- 浏览器门禁要同时测 1920×774 用户录屏视口、1440×900 和 1080×720；同时检查 bounding box、页面溢出、console/page errors、连续录屏和真实下载。
+- 当前构建有 Three.js runtime 566.06 kB 超过 500 kB 的既有非阻断警告；不要把警告包装成失败，也不要为此擅自升级依赖。
+- Linux Chromium 通过不能替代 Windows Edge/WebView2 或真实移动设备；未验证就明确标注。
+
+### 下次一次性达到当前效果的推荐提示词
+
+```text
+请接手 Serein UI Lab，并直接完成“参考模板生成完整组件系统和真实产品布局”的调查、实现与浏览器验证。不要修改 Serein Desktop，不要停在方案或自动化通过。
+
+开工前必须：
+1. 完整阅读 /home/slam/Project/Serein/AGENTS.md、HANDOFF.md、docs/runbooks/PROJECT_MEMORY.md、docs/runbooks/KNOWN_FAILURES.md。
+2. 阅读 /home/slam/Project/Serein_UI_Lab/AGENTS.md、README.md、docs/ARCHITECTURE.md、docs/design/ui_lab_project_plan.md。
+3. 使用 .agents/skills/serein-ui-lab-style-derived-convergence/SKILL.md 和 .agents/skills/serein-motion-component-templating/SKILL.md。
+4. 运行 python3 /home/slam/Sipeed/T_tools/agent_preflight.py --project typora，并检查两个工作区状态；保护现有 WIP。
+
+按“目标→状态→误差→控制动作→反馈→修正→验证→沉淀”推进。目标合同固定为：
+
+选择房子/纸页参考模板
+→ 立即看到完整组件系统
+→ 窗口栏、关闭/返回、添加、菜单、页面、导航、动作、卡片、列表、输入、状态和动效都从同一语法派生
+→ 下一步布局使用同一组件系统，而不是嵌入母体或给普通后台换皮。
+
+产品流程只能是：平台 → 风格 → 布局 → 主题 → 导出。不要在底部重复流程。Desktop/Web 预览动态铺满工作台；Mobile 使用完整高度。
+
+视觉原则：
+- 空间对象不是整屏黑色；使用浅色对象场、黑色悬浮 Dock/窗口动作、黄铜对象、稳定命中区和接触阴影。
+- 折页不是到处贴折角；使用索引脊、主纸页、叠层详情页，只在选择、完成、保存和层级变化处留下折痕/页签。
+- 不要通用后台、空洞指标卡、巨大装饰曲线、母体摆件、黑底白卡、密集小字或中央缩小模型。
+
+实施要求：
+- 先在 /tmp 隔离候选，使用带版本查询的完整 IP URL，所有浏览器操作都给出网址。
+- 先比较参考 v14.mp4、用户实际 v17.mp4 和当前候选的连续帧，区分产品模型、信息架构、视觉语言和缓存错误。
+- 每次先肉眼淘汰明显差结果，再跑自动化；不要拿 typecheck/smoke 代替视觉判断。
+- 组件使用真实 button/input、状态机、ARIA、键盘和 reduced-motion；禁止视频/GIF伪装组件。
+- 验证 1920×774、1440×900、1080×720，检查 bounding box、页面溢出、关键组件可见、console/page errors、连续录屏和真实下载。
+- 如果用户说“没改进”，先定位第一眼最差的结构并更换控制变量，不要继续在同一通用后台上调颜色。
+
+完成前必须：候选 typecheck/build/smoke 退出码 0，目测空间/折页组件系统和同一 SaaS 布局，用户实际认可后才显式回写正式 5184。最终列出正式/候选网址、修改文件、验证结果、未验证风险、commit/tag/push 真相。不要声称看不到的模型 SKU。
+```
+
+### Skill 沉淀
+
+- 未新建重复 skill；已增强 `.agents/skills/serein-ui-lab-style-derived-convergence/SKILL.md`，并同步修正 `references/one-shot-prompt.md` 和 3 个 `evals/evals.json` 样例。
+- description 已加入“还是没改进”“看起来没变化”“像普通后台”“结果不是我看到的好”等触发语义。
+- 已新增核心门禁：用户可见结果优先、第一眼材质拓扑审计、空间/折页正确翻译、1920×774、连续录屏、1080 关键组件不可隐藏、完整 IP URL、候选 URL/正式 URL 来源证明。
+- 旧 one-shot prompt 曾错误要求把 `ObjectMorphDock/ObjectMorphBookmark` 嵌入派生 UI，已改为“母体只在证据页，完整产品使用 template-derived 组件家族”。这是本轮最关键的规则纠偏。
+- 当前只完成规则与评估样例更新，未运行新旧 skill 的 A/B 基准或人工评审；下次若要验证 skill 的实际提升，应按 `skill-creator` 流程运行 3 个样例并比较输出。
+- `serein-motion-component-templating` 继续负责单个组件的状态机、节奏、连续录屏与可访问语义；UI Lab skill 负责组件系统到整套产品拓扑的收敛，两者不要合并成一个巨型重复 skill。
+
+## 2026-08-04 Serein UI Lab 首页动效可见性收敛
+
+### 覆盖“动画在运行就算完成”的结论
+
+- 动画的内部 timer、CSS progress、Canvas RAF 或 `data-*` 在变化，只能证明实现活着，不能证明用户看得见。首页动效必须在用户真实录屏视口 `1920×774`、正常快速滚动和视频压缩后仍有多个明显不同的连续中间态。
+- v21 的根因不是架构不支持动画：产品自动阶段、滚动变量和 Canvas 都在运行。真正误差是产品主体变化过弱、产品滚动有效行程约 740px、Signal 形态差异与对比度不足，因此快速滚动后肉眼接近静态。
+- 三组首页动效的验收合同固定为：
+  1. 产品内部约 9 秒完整循环，中心环流、状态路由、阶段切换和应用反馈都可见；关键阶段不能只改变侧栏文字。
+  2. 产品滚动舞台至少约 2000px 有效行程，明确经过 product → reframe → expand → evidence，并为卫星证据留出停留区间。
+  3. 黑色信号场明确经过 network → collapse → pulse → rings → orbit → expand；网络树、同心波纹和轨道生态必须是三种第一眼不同的拓扑，不得只改变几个暗点。
+
+### 实现与性能门禁
+
+- 产品滚动主路径只使用 transform/opacity。不要让 scroll progress 连续驱动 box-shadow、border-color 或布局属性；静态阴影足够表达层级。
+- 产品内部可观察 progress 不需要 60fps 写 DOM；20fps 足够 smoke 和调试。Canvas 继续使用 RAF，但绘制上限约 45fps、DPR 上限 1.5，并用 IntersectionObserver/visibility 在离屏或后台时停止。
+- reduced-motion 和窄屏不是把长滚动原样压缩，而是取消 sticky 长行程、停止 autoplay/RAF、保留一个完整静态产品态和轨道态。正式验证应读取 `data-motion-mode` 与 `data-animation-active`，并检查实际 section 高度。
+- 计时边界必须使用正取模并 clamp 到合法阶段。TypeScript 无法证明运行时 `performance.now()` 时间基准永远满足假设；渲染侧还要为阶段定义与 options 提供安全 fallback，避免首页因动画计时白屏。
+
+### 自动化与浏览器证据
+
+- UI Lab smoke 已增加首页动效门禁：内部 progress 必须推进，产品滚动 runway 必须大于 2000px，必须到达 expand/evidence，Signal 必须到达 rings/orbit 且 Canvas active，reduced-motion 必须静态。
+- 正式页面必须冷启动 `http://127.0.0.1:5184/`，在线资源 origin 只能来自 5184，并在正式目录重新跑 typecheck/build/smoke。磁盘源码、候选截图或旧 HMR 页面都不能代替正式来源证明。
+- 当前环境 `agent-browser record` 新建录制 context 后可能与活动页面目标分离，产生白帧或错误页面视频。此类视频不得包装成通过；改用浏览器关键态截图、可观察阶段 smoke 和 rAF/long-task 采样，或先修复录制目标一致性。
+- 正式 smoke 若把 Playwright 下载直接保存到 `/home/slam/Project/Serein_UI_Lab/design-review/...` 可能触发 EPERM。使用 `/tmp` 作为 `UI_LAB_SMOKE_OUT_DIR` 完成测试，再按显式截图清单回写验收目录，不修改项目权限。
+
+### 本轮正式状态
+
+- v23 正式修改范围是 `HomePage.tsx`、`motionPolicy.ts`、`ProductStudioShowcase.tsx`、`SignalFieldStory.tsx`、`home.css`、`smoke_ui_lab.cjs`；Serein Desktop 未修改。
+- 正式 typecheck/build/完整 smoke 均通过；`motion-evidence.json` 强制比较连续截图 Buffer、computed transform、证据卡停稳值和 Signal Canvas 像素，不再把 `data-*` 或 RAF 存在性当成可见结果。
+- 最终连续录屏位于 `/home/slam/Project/Serein_UI_Lab/design-review/final/motion-v23/serein-ui-lab-motion-v23-1920x774.mp4`：`1920×774`、25fps、43.04 秒；同目录保留 WebM、13 张阶段截图、motion/performance JSON。
+- 六个规定视口 `1440×1000`、`1280×800`、`1024×768`、`768×1024`、`390×844`、`360×800` 已验证；补充截图和断言位于 `motion-v23/responsive/`，均无横向溢出、console/page errors，360/390 使用完整静态移动端降级。
+- Signal 连续 5 秒 301 帧，median/P95 16.7ms、max 16.8ms、long task 0；reload 后 DOM/Canvas 数量稳定。源码无 `transition: all`，关键帧不驱动布局属性，RAF/observer/listener/timer cleanup 完整。
+- 当前运行时没有可执行的 `agent-browser` CLI，且 `npx --no-install agent-browser` 受 WSL/Windows PATH 影响不可用；本轮真实浏览器验证由项目已有 Playwright 完成，不得写成 agent-browser 已成功运行。
+- Windows Edge/WebView2、真实手机和用户主观认可仍未验证；未 commit、tag 或 push。
+
+### 2026-08-04 15:14 默认可见性契约修正
+
+- v24 源码已有完整三组动效，但旧无参数默认 `motion=auto` 会在 Windows/Edge 系统开启“减少动画”时把三组演示全部静态化。这是用户“之前能动、现在又不动”的直接环境根因；它与动画架构、时间轴或审美参数无关。
+- 官网保真页现在无参数默认 `full`；只有显式 `?motion=auto` 才跟随系统，`?motion=reduced` 是显式静态终态。不要再把生产组件推荐默认 `auto` 机械套到必须展示动效的保真验收页。
+- smoke 必须在 `reducedMotion: reduce` 上下文中反向验证无参数首页：`policy=full / productPlaying=true / signalMode=autoplay`；同时单独验证显式 `auto/reduced`。普通浏览器上下文通过不足以防止同类复发。
+- 正式 5184 在线模块与磁盘一致；项目 Playwright 1.56.1 + Chromium 1234 完整 smoke 已通过。沙箱内 Chromium Crashpad 会因 `setsockopt: Operation not permitted` 触发 `SIGTRAP`，这属于浏览器 harness 故障，需在沙箱外运行同一命令后再判断产品。
+
+## 2026-08-04 Serein UI Lab v24 官网动效合作终结记忆
+
+### 用户偏好（经过反复调整后的稳定结论）
+
+- 用户只要可见结果，允许代理反驳和自主决定实现过程；代理应自己承担方案选择，只在权限、不可逆风险或真正缺少业务决定时请用户介入。
+- 用户说“1:1”主要指参考视频中的对象关系、几何变化、阶段、节奏、材质和第一眼可见强度，不要求复制 Attio 的品牌、Logo、文案、图片或业务数据。
+- 用户已经认可白色精密产品首页的总体 UI，后续动效任务不能借机重做视觉。先保护已获得的 80 分结构，再只收敛被指出的动效误差。
+- 首页必须默认白色、简洁、精致、克制、产品导向；高级感来自字体、网格、留白、细边框、真实产品内容和克制微动效。用户明确反感紫蓝大渐变、无意义发光、玻璃拟态、巨大圆角、Bento 堆叠、夸张阴影、巨大居中标题和通用 AI SaaS 模板。
+- 三组动效必须第一眼看得见且完整：产品内部状态演示、下滑中心重构、Signal 黑场三态。代码里存在动画、DOM 状态变化或自动化读数变化都不能替代用户看到的连续效果。
+- 用户反复强调职责边界：设计目标/结构先锁定，参考研究与设计系统由设计 Skill 负责，产品界面信息架构由 UI Skill 负责，正式实现由 frontend Skill 负责，浏览器必须看真实页面。不能让实现工具擅自把确认设计改成通用模板。
+- 用户对“之前能动、现在又静态”的回归极其敏感。发生冲突时应先解释前一次假设为什么错、当前证据是什么、这次增加了什么反例门禁，而不是继续堆视觉 patch。
+- 用户以自己的浏览器和录屏为最终视觉证据。自动化用于防回归和排除环境问题，但不能代表用户主观认可，也不能用“已接近 Attio”替代真实对比。
+
+### 从错误里学到的最佳实践
+
+1. 用户与代理看到的动效不一致时，先查运行契约：`prefers-reduced-motion`、`motionPolicy`、缓存、在线模块、端口、浏览器/WebView、系统缩放、录制上下文。未排除这些因素前不要调 easing。
+2. 可复用生产组件默认 `auto` 合理，但以展示动效为核心的官网保真页不能机械沿用。该页无参数默认应是 `full`；显式 `?motion=auto` 才跟随系统，`?motion=reduced` 才静态。
+3. 必须在 `reducedMotion=reduce` 浏览器上下文中做反向门禁：无参数页仍为 `policy=full / productPlaying=true / signalMode=autoplay`。只测默认 `no-preference` 无法防止 Windows 用户再次看见静态页。
+4. “内部进度在变”不等于“用户看得到”。连续证据至少包含阶段属性、关键帧像素差、真实滚轮/时间推进录屏和联系表；静态截图、标称时长、RAF 存在或 `data-*` 变化都不足以宣称完成。
+5. 产品内部演示应保持外框和侧栏稳定，让主内容发生清空、建壳、填充和完成反馈；只改步骤文字或小状态点会被视频压缩吞掉。
+6. 参考中的窗口重构是同一中心锚定缩放和卫星卡进入，不是左上角缩放、3D 地面或另造长页叙事。应测起终宽度、中心漂移、卡片 opacity/transform 和有效滚动距离。
+7. Signal 参考是固定一屏内的三种不同拓扑自动轮播，不是 3600px 长滚动。网络关系、同心波纹和轨道生态必须第一眼不同，每态要有足够停留。
+8. 每次正式验收都要证明 5184 来自正式目录，在线模块等于磁盘源码，并用版本查询参数破缓存。候选 5192 或 `/tmp` 截图不能冒充正式结果。
+9. 浏览器 harness 失败和产品失败必须分开。缺浏览器 executable、Crashpad `setsockopt` / `SIGTRAP` 都发生在页面断言前；修正运行环境并用同一源码复跑后才能评价产品。
+10. 录制工具可能重建 context、回到顶部或不采集阻塞式 eval 的中间帧。录制前后要检查页面目标、滚动位置、视频时长、帧数和联系表，不得把白帧或 0.2 秒文件包装成证据。
+11. 默认 `full` 不代表允许后台空耗。Canvas/RAF 必须通过 IntersectionObserver 与 visibility 入屏启动、离屏停止；性能检查要区分短暂有限过渡和稳定无限动画。本轮稳定离屏无限 CSS 动画为 0。
+12. 视觉已被用户认可时，控制变量只能是指出的误差。不要在修动效时更换 Hero、产品模型、页面结构或设计语言，否则无法判断反馈来自哪里。
+
+### 项目关键约束和坑
+
+- Serein UI Lab 是独立项目 `../Serein_UI_Lab/`；Serein Desktop 正式代码在 `apps/serein-desktop/`。官网任务禁止顺手修改 Desktop。
+- 主仓库有大量用户 WIP；本轮开始时 29 项。禁止 reset、restore、checkout、批量覆盖、`git add .`、自动 commit 或 push。
+- UI Lab 仓库尚无首次 commit，几乎全部文件显示未跟踪；不得使用清理未跟踪文件的命令。
+- 正式开发预览固定为 `http://127.0.0.1:5184/`，候选通常是 5192。交付必须给完整可点击 IP URL，并明确服务是开发预览还是长期部署。
+- 当前环境没有可执行的 `agent-browser` CLI；不能因为读取了 Skill 就声称工具运行成功。项目 Playwright 是当前实际浏览器验证链路。
+- Playwright 需显式使用现有 Chromium 1234；沙箱内 Crashpad 可能失败，必要时经授权在沙箱外复跑。不得擅自下载新浏览器或升级依赖。
+- UI Lab 正式目录对下载/时间戳/权限可能报 EPERM；测试输出先写 `/tmp`，再用显式清单回写，不修改挂载权限、不使用 `--delete`。
+- Three.js runtime 566.06 kB 是既有非阻断构建警告；不要包装成失败，也不要为消警告擅自升级或重构依赖。
+- Linux Chromium 通过不能替代真实 Windows Edge/WebView2、系统缩放、低性能核显和真实手机触摸测试。
+
+### 下次一次性达到这次效果的推荐提示词
+
+```text
+请接手 Serein UI Lab 官网参考动效任务，直接做到用户在正式页面能完整看见，不要停在分析、代码存在或静态截图。
+
+开工前完整阅读：
+- /home/slam/Project/Serein/AGENTS.md
+- /home/slam/Project/Serein/HANDOFF.md
+- /home/slam/Project/Serein/docs/runbooks/PROJECT_MEMORY.md
+- /home/slam/Project/Serein/docs/runbooks/KNOWN_FAILURES.md
+- /home/slam/Project/Serein/.agents/skills/serein-motion-component-templating/SKILL.md
+- /home/slam/Project/Serein_UI_Lab/AGENTS.md
+- /home/slam/Project/Serein_UI_Lab/HANDOFF.md
+- /home/slam/Project/Serein_UI_Lab/docs/PROJECT_MEMORY.md
+- /home/slam/Project/Serein_UI_Lab/design-reference/attio-motion-1to1-spec.md
+运行 `python3 /home/slam/Sipeed/T_tools/agent_preflight.py --project typora`，检查两个工作区并保护所有用户 WIP。
+
+按“目标→状态→误差→控制动作→反馈→修正→验证→沉淀”执行。锁定现有白色精密首页，不重做 Hero、字体系统、产品模型或页面结构，只收敛三组动效：
+1. 产品内部约 9 秒：外框/侧栏稳定，主内容经历 brief → clear → shell → populate → resolve，每个阶段有可见停留和真实产品反馈。
+2. 下滑重构：产品窗保持中心锚定，从约 1080px 缩到约 842px，三张证据卡从不同方向进入；使用真实滚轮验证完整中间态。
+3. Signal 约 24 秒：固定同一黑色视口，每态约 8 秒，context 网络、agents 同心波纹、ecosystem 轨道必须第一眼不同，不绑定超长滚动。
+
+“1:1”指对象关系、几何、阶段、节奏、材质和可见强度；保持 Serein 原创品牌、文案和数据。不要用紫蓝渐变、玻璃拟态、无意义发光、巨大圆角、Bento 或通用 AI SaaS 模板补质感。
+
+先排除环境差异再改动画：检查 prefers-reduced-motion、motion policy、旧 HMR、错误端口、在线模块、浏览器/WebView、系统缩放和录制 context。官网保真页无参数默认必须 `full`；`?motion=auto` 才跟随系统；`?motion=reduced` 为静态终态。Playwright 必须在 `reducedMotion: reduce` 下反向断言无参数页仍为 `policy=full / productPlaying=true / signalMode=autoplay`。
+
+浏览器证据必须来自正式 `http://127.0.0.1:5184/?revision=<本轮版本>`：确认在线模块等于磁盘源码；以 25/30fps 连续录制，抽取联系表，比较阶段像素差；验证真实滚轮、键盘、焦点、六视口、console/page errors、横向溢出、Canvas 入屏运行/离屏停止和稳定离屏无限动画 0。不要用标称 duration、RAF、progress、data 属性、typecheck 或单张截图宣称完成。
+
+如果 agent-browser CLI 不存在，明确报告并使用项目 Playwright，不能假装成功。若 Chromium 在沙箱内因 Crashpad/SIGTRAP 失败，确认发生在页面断言前，经授权在沙箱外用同一源码和浏览器复跑。
+
+完成前必须：正式 typecheck/build/smoke 退出码 0，正式链接 HTTP 200，连续视频可播放，审计 JSON 可解析。最终列出修改文件、截图/录屏、使用过和未能运行的 Skills、Windows/手机未验证项、commit/tag/push 真相。用户未认可前不要声称 1:1 完成。
+```
+
+### Skill 沉淀
+
+- 不新建重复 Skill；本轮增强 `.agents/skills/serein-motion-component-templating/SKILL.md` 及 `references/one-shot-prompt.md`。
+- 新增触发语义：官网三组动效消失、之前能动现在静态、系统减少动画、正式页与录屏不一致。
+- 新增核心门禁：保真页默认 full、系统 reduce 反向验证、正式在线模块证明、三类首页动效的对象关系、Canvas 离屏暂停、浏览器 harness 与产品失败分离。
+- `evals/evals.json` 增加“Windows/Edge 静态化但代码有动画”的回归用例。
+- 本轮受交接时限限制，仅完成结构和 JSON 校验，未运行新旧 Skill A/B benchmark；不能声称量化优于旧版。
+
+## 2026-08-06 Serein UI Lab v30 一号光束与二号稳定复触发沉淀
+
+### 定义纠正
+
+- 本轮用户明确：一号不是产品窗内部演示，而是首屏 `UI Lab v24 · 三组动效进入验收` 胶囊边框上的循环光束；二号才是滚轮触发的产品窗口约 1 秒中心重构；三号是 Signal 三态循环。
+- 后续验收、编号、测试名和交接必须服从这个用户定义。旧文档若把“一号”称为 9 秒产品内部时间线，只能视为历史命名，不能拿来反驳用户。
+
+### 根因与最小控制动作
+
+- 一号的 CSS 轨道、渐变和 `home-pill-orbit 2.65s` 仍在，但 `HomeHero.tsx` 丢失承载光束的 SVG、`data-pill-active`、IntersectionObserver 和 full/auto/reduced 策略同步；根因是动画 owner DOM 缺失，不是动画暂停或亮度不足。
+- 最小修复是恢复 SVG owner、入屏激活和动效策略，不改已认可 Hero 结构、文字、字体、产品模型或其他视觉语言。
+- 二号偶发失败不是 900ms 时间线本身，而是产品窗低于 10% 可见率时的 re-arm 被删除；只依赖回到 72px 触发线以上，顶部约 74px 的 runway 只留下约 2px 复位余量。
+- 最小修复是恢复 `<10%` 可见率时 `settled → armed`，保留位置触发、原生滚动、现有几何/缓动/卫星卡节奏；不恢复 scroll scrub、spring、wheel 拦截或程序滚动。
+
+### 反回归门禁
+
+- 一号不能只查 keyframes 或 `data-*`。必须同时验证 SVG 实际存在、`animation-name=home-pill-orbit`、play-state 为 running、600ms 前后 `stroke-dashoffset` 和像素变化、胶囊外框 bounding box 稳定。
+- 一号要覆盖 full/auto/reduced 反向门禁：正式无参数保真页保持 full；显式 auto/reduced 才降级。
+- 二号必须验证离场后回到 `armed`、再次跨线 run 增加；本轮候选真实 Chromium 自然滚轮循环 20/20，通过后才回写正式项目。
+- 正式 5184 要重新跑 typecheck/build/smoke，并证明在线 JS/CSS 与 `dist` 字节一致；候选 5192 的通过不能替代正式证据。
+
+### 本轮正式状态
+
+- 修改范围仅为 UI Lab 的 `src/home/HomeHero.tsx`、`src/home/ProductStudioShowcase.tsx`、`tools/smoke_ui_lab.cjs`；Serein Desktop 未修改。
+- 正式 typecheck、build、完整 smoke 通过；正式在线资源为 `index-BiRteYUn.js` 与 `index-Jtg1Mqs2.css`，在线/磁盘 SHA-256 一致。
+- 正式 1920×774、25fps、9.16 秒连续录屏完成两轮二号触发，最终 `motionRun=2 / motionState=settled / errors=[]`；一号 10fps 局部联系图显示光束沿胶囊边框连续巡航。
+- 沙箱内 Chromium Crashpad socket / `SIGTRAP` 是页面断言前的 harness 边界；经授权在沙箱外用相同 5184、源码和 Chromium 1234 重跑后通过，不能包装成产品失败。
+- 临时候选 5192 已停止，正式 5184 保持 HTTP 200；未 commit、tag 或 push。真实 Windows Edge/WebView2 和用户主观认可仍未验证。
+
+## 2026-08-06 Attio 独立高保真原型最终通过与合作复盘
+
+### 最终结果
+
+- 用户已明确确认独立原型“非常完美”，这是本轮最终视觉通过结论。以后不得继续凭代理主观调整已通过的一号、二号或 Signal。
+- 通过页面为 `../Serein_UI_Lab/designs/serein-attio-live-home/`；验收 URL 是 `http://127.0.0.1:4311/serein-attio-live-home/index.html?revision=final-motion-review`。
+- 最终录像 `/tmp/serein-attio-motion-proof.webm` 为 1920×774、25fps、31.28s，console/page errors 为 0；系统 `prefers-reduced-motion: reduce` 下，无参数页仍报告 `policy=full / reduced=false` 并真实推进。
+- 一号完整走过胶囊上、右、下、左周界；二号从约 `1413×803` 中心收敛到 `908×516`，可回顶 re-arm 并完成第二轮；Signal 连续出现 Context / Decisions / Evidence 三种第一眼不同的拓扑。
+- 本轮通过的是独立高保真原型，不是 UI Lab 正式 React `src/`。Serein Desktop 没有修改；正式迁移必须等用户明确进入下一阶段。
+
+### 我的偏好（用户反复调整后的稳定结论）
+
+- “高保真”必须包含真实可见、连续、节奏正确的动效。一个动效都没有的静态页面，无论排版多精细，都不能称为高保真或进入验收。
+- 用户口中的编号是产品合同，不是随意标签：一号是 `UI Lab v24 · 三组动效进入验收` 胶囊边框循环光束；二号是从页面顶部首次向下滚动时触发的产品窗中心收敛；三号是 Signal 三态循环。开工前必须先复述并冻结，不能用旧规格中的“一号产品内部演示”覆盖。
+- 一号不是任意粒子、SVG 虚线或边框整体变色。当前通过对象是约 1px 周界中的移动 conic-gradient 中心加白色内层遮盖，约 4s 完成一圈；胶囊本体与文字必须稳定。
+- 二号不是“滚多远就动多少”的 scroll scrub，也不是从小放大。用户要的是在顶部向下滚动跨线后可靠触发一次约 900ms 的固定时间线，主窗中心锚定由大向小收敛，三张证据卡错峰进入；回顶/离场后可再次触发。
+- 修某一个动效时不能让另一个退回旧版本，也不能降低页面整体画面质量。已认可的白色精密首页、字体、结构、产品内容和材质必须冻结，只调整对应 motion owner 的几何、周期、亮度、触发或状态机。
+- 用户要对标 Attio 当前实页的对象关系、几何、阶段、节奏和第一眼质感，不要求复制其 Logo、品牌、文案、客户、图片或专有资产；Serein 内容必须原创。
+- 用户接受直接反驳和代理自主决策，但反驳必须以真实页面、录屏、几何、像素、浏览器条件或源码证据为基础，并说明替代方案及利弊。
+- 用户自己的浏览器和录屏是最终裁决。自动化用于排除环境差异和防回归，不能替代主观通过；未获用户确认前不得宣称“1:1”或“非常完美”。
+
+### 为什么之前做不出来
+
+1. 语义对象认错。历史文档曾把产品内部演示叫“一号”，代理没有先复述用户指认，就修了错误对象；即使代码更复杂，也不可能命中验收目标。
+2. 参考载体认错。结果不可见时曾倾向换成通用 SVG dash/流动元素，没有先证明 Attio 当前实页实际使用的几何与遮盖关系；这让“一号看起来没转”反复复发。
+3. 运行策略认错。独立原型无参数页直接绑定 `prefers-reduced-motion`；用户 Windows/Edge 返回 `reduce` 时三组效果同时静态，而代理默认浏览器可能是 `no-preference`，双方看到的不是同一系统状态。
+4. 二号交互模型认错。曾使用 `.91 → 1` 放大、视口 56% 触发、scroll progress 或 spring；参考实际是跨过固定位置后播放一次固定中心收敛，动画开始后不再读取滚动距离。
+5. 证据层级认错。timer、RAF、CSS keyframes、`data-*`、typecheck 和单张截图只能证明实现存在，不能证明用户经过视频压缩仍能看见完整中间态。
+6. 控制变量过多。动效失败时同时改页面、对象、节奏或材质，造成一号、二号和整体画质相互回归；无法判断哪次修改真正有效。
+7. 运行来源没有总是锁定。旧 HMR、错误端口、缓存、录制 context 重建和 Crashpad 工具失败都可能制造假失败或假通过；如果不先证明在线模块和媒体条件，继续调动画只会扩大误差。
+
+### 为什么这次做出来了
+
+1. 先接受用户定义，冻结三个 motion owner 与禁止项，再改实现；编号和目标不再漂移。
+2. 实际打开并测量 Attio 当前页面，把参考拆成对象、几何、触发、阶段、节奏和响应式，而不是凭印象重画。
+3. 独立原型无参数合同改为 `full`；`?motion=auto` 才跟随系统，`?motion=reduced` 才显式静态，并在系统 reduce 上下文做反向回归。
+4. 一号只校准正确对象的可见性和约 4s 周期；二号用 `armed → playing → settled`、72px 触发线、固定约 900ms 和离场 re-arm；Signal 离屏暂停计时，点击后重置当前态并继续轮播。
+5. 使用同一 URL 录制连续 25fps 证据，联合检查像素路径、起终 bounding box、中间帧数量、重复触发、motion policy、响应式和 console/page errors。
+6. 把浏览器 harness 故障与产品断言失败分开；沙箱 Crashpad `SIGTRAP` 发生在页面加载前，授权环境以同一源码重跑，而不是为工具故障修改产品。
+7. 最终以用户肉眼通过闭环，而不是由代理自封完成。
+
+### 从错误里学到的最佳实践
+
+- 动手前先写“用户词汇表”：编号、屏幕位置、对象、触发、起态、中间态、终态、周期、重播和禁止项。用户确认前不进入实现。
+- 参考站与用户录屏要用相同视口、时间轴和滚动手势取证。实页、参考视频、当前实现三者必须分开，不能用旧视频替代当前实页。
+- 每个 motion owner 独立拥有 trigger、state machine、timeline、renderer 和 reduced-motion 合同；不能用一个全局 progress 把互不相关的效果绑在一起。
+- 保真验收页和普通生产组件的默认策略不同：生产组件可默认 `auto`，以展示动效为目的的验收页无参数必须 `full`，否则系统设置会静默删除被验对象。
+- “是否在动”必须同时有状态证据和像素证据。状态证明时间线发生，像素/录像证明用户真的看见；缺一不可。
+- 连续动效必须录制完整周期并抽联系图。对循环边框要证明光束经过完整周界；对固定时间线要统计多个不同中间几何；对三态故事要证明拓扑差异而非只改标签。
+- 修复失败时先检查媒体条件、在线模块、端口、缓存、浏览器和录制 context，再调 easing、亮度或时长。
+- 已认可设计进入冻结区。只调整被指出 motion owner 的最小变量；视觉质量下降本身就是回归，即使目标动效出现也不能通过。
+- 用户确认是最终视觉门禁。自动化通过后仍要提供完整 IP URL 与连续录像，等待用户明确通过。
+
+### 项目的关键约束和坑
+
+- Serein UI Lab 是独立项目 `../Serein_UI_Lab/`；正式 Serein Desktop 在 `apps/serein-desktop/`。官网/原型任务不得顺手修改 Desktop。
+- UI Lab 仓库尚无首次 commit，全部文件基本未跟踪；禁止 `git clean`、reset、restore、checkout、批量覆盖、`git add .` 或自动 commit/push。
+- 当前通过结果位于 `designs/serein-attio-live-home/`，不是正式 React `src/`。迁移时以通过的像素结果与 motion contract 为准，不机械复制历史 SVG 或原型 renderer。
+- 无参数保真页默认 `full` 是防止 Windows/Edge 静态化的发布合同；显式 auto/reduced 路由不能删除。
+- 二号必须保持原生滚动与固定时间线；不能恢复 scroll-scrub、spring、wheel 拦截、程序补滚或仅依赖 2px 顶部复位窗口。
+- Signal 离屏暂停必须同时暂停 RAF、计时基准和进度线；手动切态不能永久关闭 autoplay。
+- 长期 Vite/HMR、旧端口或缓存可能提供旧模块。HTTP 200 只证明有页面，不证明在线源码是本轮版本。
+- 沙箱内 Chromium Crashpad `SIGTRAP`、缺 executable 或录制 context 重置属于 harness 风险；必须先证明是否进入页面断言再归因产品。
+- Linux Chromium 通过不能替代 Windows Edge/WebView2、系统缩放、真实鼠标滚轮、低性能核显、手机惯性滚动和读屏测试。
+
+### 下次一次性达到当前效果的推荐提示词
+
+完整版本维护在：
+
+`.agents/skills/serein-motion-component-templating/references/one-shot-prompt.md`
+
+可直接复制的核心版本：
+
+```text
+请接手 Serein UI Lab 的 Attio 当前实页动效复刻。先完整阅读 Serein 与 Serein_UI_Lab 的 AGENTS.md、HANDOFF、PROJECT_MEMORY、KNOWN_FAILURES、attio-motion-1to1-spec.md，并使用 serein-motion-component-templating Skill；运行 typora preflight，保护两个 dirty worktree。先不要改正式 React src，先在独立高保真原型中把结果做对并让我验收。
+
+开工先复述并冻结编号：
+1. 一号是首屏“UI Lab v24 · 三组动效进入验收”胶囊 1px 边框中的循环光束，不是产品内部演示；胶囊和文字不动，光束沿完整圆角周界约 4s 一圈。
+2. 二号是从页面顶部首次向下滚动跨过导航下 72px 触发线后，产品窗从大到小中心收敛约 900ms，三张原创 Serein 证据卡错峰进入；动画开始后不再读取滚动距离，离场/回顶后 re-arm 可再次触发。
+3. 三号是固定黑色 Signal 视口内 Context / Decisions / Evidence 每态约 8s 自动循环；离屏不消耗计时，点击后从当前态重新计时并继续轮播。
+
+“1:1”只复制对象关系、几何、阶段、节奏、材质和第一眼可见强度；不复制 Attio 的 Logo、品牌、文案、客户、图片或业务数据。冻结当前已认可的白色首页、字体、布局和产品内容，只改对应 motion owner，任何整体画质下降都算失败。
+
+先用真实浏览器打开 Attio 当前实页和现有实现，提取连续帧/联系图并量起终 bounding box、中心、周期和触发。不要凭旧规格或代码猜。验收页无参数必须 motion=full；?motion=auto 才跟随系统，?motion=reduced 为静态终态。必须在 reducedMotion=reduce 上下文反向证明无参数页仍真实播放。
+
+不要用 SVG 虚线、任意粒子或边框变色替代当前实页的实际一号对象；不要把二号做成放大、scroll-scrub、spring、wheel 拦截或程序滚动；不要让 Signal 离屏偷跑或点击后永久停播。
+
+最终必须给完整 IP URL和 25/30fps 连续录像，并用像素与状态联合验证：一号经过完整上右下左周界且外框稳定；二号至少 12 个不同中间宽度、一次滚轮只 run+1、滚动停止后对象继续完成、回顶后第二轮成功；Signal 连续出现三种第一眼不同的拓扑。另测 full/auto/reduced、1440×1000、1024×768、390×844、横向溢出和 console/page errors。不能用 timer、RAF、data 属性、标称 duration、typecheck 或单张截图宣称完成。用户明确通过前不要迁移正式 src，不要声称 1:1。
+```
+
+### Skill 沉淀决策
+
+- 不创建重复 Skill；本次增强现有 `.agents/skills/serein-motion-component-templating/SKILL.md`。
+- 该 Skill 负责：冻结用户词汇与编号、参考实页取证、动效 owner 合同、full/auto/reduced、连续像素证据、浏览器环境分流、用户最终验收和正式迁移边界。
+- 一次性提示词维护在 `references/one-shot-prompt.md`；新增回归用例维护在 `evals/evals.json`。
+- 本轮已有真实用户通过作为高价值质性证据，但尚未运行 with-skill/旧版基线 A/B benchmark；当前应称为“用户验收反哺的可用稳定草案”，不能称为量化最优 Skill。
+
+## 2026-08-07 UI Lab 上下文迁出路由
+
+- UI Lab 的活跃项目根目录是 `/home/slam/Project/Serein_UI_Lab`。以后 UI Lab 的 AGENTS、HANDOFF、PROJECT_MEMORY、KNOWN_FAILURES、设计规格、一次性提示词和专用 Skills 只在该仓库更新。
+- 本文件中的历史 UI Lab 章节仅保留为审计记录，不再是活跃权威；发生冲突时，以 `../Serein_UI_Lab/AGENTS.md`、`HANDOFF.md`、`docs/PROJECT_MEMORY.md`、`docs/KNOWN_FAILURES.md` 和本地 `.agents/skills/` 为准。
+- `python3 /home/slam/Sipeed/T_tools/agent_preflight.py --project typora` 只检查 Serein/Typora 主仓，不能代表 UI Lab preflight。UI Lab 当前没有对应 preflight，应执行其本地 Git、文档、typecheck/build/smoke 与浏览器门禁。
+- UI Lab 任务不得顺手修改 `apps/serein-desktop`；把 UI Lab 标准适配进正式 Serein 必须另开任务、重新取证并获得明确授权。
+
+## 2026-08-07 v20 长文档滚动所有权收敛
+
+- `docs/images/v20.mp4` 的空白/跳变不是长文档解析慢，而是 viewport owner 分裂：祖先 `.editor-surface` 在滚动，CodeMirror `.cm-scroller` 却是 `overflow: visible`，虚拟可视区无法同步跟上高速反向滚动。
+- 当前唯一允许的协议是：`.editor-surface { overflow: hidden; }` 只裁剪；`.cm-scroller` / `view.scrollDOM` 以完整高度和 `overflow: auto` 独占滚动；正文上下留白位于 `.cm-content`，Frontmatter 使用 `auto minmax(0, 1fr)` 分配剩余高度。
+- 大纲跳转使用当前 CodeMirror state 和原生 `EditorView.scrollIntoView(...)`；Undo/Redo 的可见性判断、可见目标 scrollTop 保持和离屏目标居中都只操作 `view.scrollDOM`，history selection 不被滚动层改写。
+- 2026-07-13 关于“直接写 `.editor-surface.scrollTop`”的记录只代表旧架构，已被本节取代。不要为修大纲再次恢复外层滚动，否则会重新引入 v20 空白帧。
+- 完全虚构 1200 段长文档的生产 preview smoke 已覆盖 8 次大跨度反向跳转、离屏/可见撤销、连续大纲点击和 Frontmatter；每次有 26–28 条可视行，page errors 为 0。`npm run typecheck`、`npm run test`（10/10）和 `npm run build` 已通过。
+- Windows release `.exe` 尚未验证本次滚动协议。Linux Chromium 的结果是同构逻辑证据，不替代 Windows WebView2 和真实鼠标/触控板高速滚动复测。
+
+## 2026-08-10 Rich 长文档到底回弹：视口外换行高度估算
+
+- 用户在创建 Rich 表格后遇到“向下滑不到最底，一下去又弹回来”。表格只是暴露问题的常见位置；完全虚构的无表格长文也能复现。
+- 根因不是 wheel、focus、重复写 `scrollTop`、表格 transaction 或外层滚动 owner，而是 CodeMirror 对未渲染自动换行长段落按单行估高。段落进入视口后才得到真实多行高度，导致 `scrollHeight` 边滚边增，原先的底部持续后移。
+- 修前中文长文 `10,282px → 18,498px`，英文长文 `15,043px → 18,498px`。这种接近 80%/23% 的初始低估不能靠滚动补偿解决，否则会制造 selection/history/惯性滚动回归。
+- 最小控制动作位于 `MarkdownTextBufferEditor.tsx`：使用公开的 `WidgetType.estimatedHeight`，按正文实际宽度、行高和 Canvas 字体测量给未渲染的长普通段落提供隐藏估算 widget；进入视口后仍由 CodeMirror 的真实布局接管。
+- 不引入 wheel 拦截、程序补滚、overscan、全文渲染或新依赖；不改表格 Markdown、selection、focus、history 和 `.cm-scroller` 唯一滚动 owner。
+- 修后中文 Rich `18,501px → 18,498px`、英文 Rich `18,501px → 18,498px`、真实 Rich 表格 `18,654px → 18,651px`、900px 窄视口 `27,717px → 27,712px`、Plain Edit `6,214px → 6,213px`。表格场景 scrollTop 单调增加并抵达真实底部，输入、撤销和 selection/viewport 正常。
+- 自动化限制必须如实保留：`agent-browser mouse wheel` 未能驱动内层 `.cm-scroller`，本轮使用渐进设置正确 scroller 的 `scrollTop` 做高度收敛回归；Windows WebView2 与实体滚轮/触控板仍需 release 终验。
+- 已完整测量文档后再改变窗口宽度，CodeMirror 仍可能保留旧实测行高并重新收敛；宽转窄曾出现 `19,419px → 27,865px`。固定窗口和新打开文档的原始问题已修。除非真实用户路径证明 resize 仍阻断，不要使用私有 `viewState`、全文同值替换或重复滚动补偿。
+- 本轮通过 preflight、typecheck、10/10 测试、生产 build 和 `git diff --check`；只使用虚构 Markdown，没有读取或改写用户 Vault。
+
+## 2026-08-11 合作偏好、回归复现与产品迭代日志沉淀
+
+### 用户偏好（本轮反复校正后确认）
+
+- 用户不接受“代码能跑”或表面功能完成，判断标准是能否成为愿意长期使用的成熟产品；产品审查必须覆盖真实闭环、交互、视觉、稳定性、配置、错误处理、文档和发布流程。
+- 给产品方案前不能闭门造车。应先研究成熟同类产品的真实交互和完整实现，再说明哪些适合 Serein、哪些不适合，以及取舍原因。
+- 用户允许直接反驳，也愿意全力配合，但反驳必须有源码、视频、真实页面、测试或平台差异证据，并给出替代方案和利弊。
+- 用户对“这个问题以前修过，后来又回来”非常敏感。遇到类似反馈，第一步不是重新发明补丁，而是查 Git、`PRODUCT_ITERATION_LOG.md`、`KNOWN_FAILURES.md` 和 `PROJECT_MEMORY.md`，定位旧实现、回归提交和缺失门禁。
+- 用户提供视频时，必须先看清操作对象、输入动作、时间轴和结果方向。单击、滚轮、触控板惯性、按住拖动是不同控制输入，不能只从最终画面猜根因。
+- 用户希望代理主动复现，而不是把所有验证推回给用户；但 Linux Chromium 不能替代 Windows WebView2，无法同环境复现时要明确差异并请求最小必要协助。
+- 用户希望修改后回答“需不需要测试”，实际偏好是高频写作路径必须主动测试；不能等用户追问才补验证。
+- 文件被其他软件修改时，用户期望：本地未改则自动导入磁盘新版本；本地已改则保留/备份工作副本，在保存前提示比较、覆盖、另存或采用磁盘版本，绝不能静默覆盖。
+- 用户只在明确说“提交/commit”时授权 commit；要求“所有源码和 README”时才扩大提交范围。工作区有混合 WIP 时仍必须逐项审查，不能用 `git add .` 偷省事。
+- 用户要求长任务结束时，`HANDOFF.md` 必须让三天后的接手者在 30 秒内恢复；长期经验进入 memory，用户可感知演进进入产品迭代日志，三者职责不能混写。
+
+### 从错误里学到的最佳实践
+
+1. **先冻结输入动作，再解释输出。** 本轮一开始把 `v1.mp4` 解释成“大纲点击后 Rich 高度重测”，但视频无法显示隐藏的滚轮输入。正确做法是列出输入分支：单击一次、持续滚轮、触控板惯性、拖动；用事件目标和时间采样逐一证伪。
+2. **压力测试不仅用于证明，也用于推翻假设。** 320 个章节、每章 18 行代码的点击样本连续 8 秒稳定，足以否定“结构越多越会持续漂移”的主假设。反馈与假设冲突时必须换方向，不能为了维护先前判断去改高度模型。
+3. **用户录像是产品事实，但不是完整事件日志。** 录像确认了可见故障；源码和自动化负责区分标题身份、selection、scroll owner、wheel target 和平台差异。两类证据要合并，不能互相替代。
+4. **相似现象不等于相同根因。** 2026-07-13/08-07 是正文内部滚动 owner 分裂；2026-08-10 是离屏换行高度低估；本次是大纲边界输入泄漏。都表现为“滚动不对”，修复层却不同。
+5. **回归测试必须覆盖时间和输入边界。** 只测标题 offset 或点击瞬间不够；应采样 `0–8000ms`，并覆盖大纲中段、顶部、底部、焦点仍在正文、真实滚轮/触控板和连续操作。
+6. **不要把工具失败归因到产品。** 沙箱 Chromium Crashpad `SIGTRAP`、同名但不同内容的文档、`agent-browser wheel` 未驱动正确 scroller，都属于 harness/样本问题；应换到授权环境或正确样本，不应因此修改产品代码。
+7. **先查历史再修重复问题。** 搜索同一用户词、相关 CSS/事件、旧 commit 和已知失败；明确旧保护是否仍在、哪次改动改变了边界、旧测试为什么没有拦住本次回归。
+8. **沉淀必须形成可搜索主线。** Git 只告诉“代码怎么变”，HANDOFF 只告诉“当前做到哪”，KNOWN_FAILURES 只告诉“什么不要恢复”；`docs/PRODUCT_ITERATION_LOG.md` 负责串联用户行为、实现方式、验证和回归关系。
+
+### 项目的关键约束和坑
+
+- 正式产品只有 `apps/serein-desktop/`；`examples/serein-prototype/` 和 `archive/ys-writer-desktop/` 默认只读参考。
+- 数据安全优先于交互便利。保存、外部修改、移动/删除、working copy、Vault 链接重写必须显式处理冲突和部分失败，不能静默覆盖。
+- Rich/Plain 当前共享 CodeMirror text-buffer 主模型；`.cm-scroller` / `view.scrollDOM` 是正文唯一滚动 owner，`.editor-surface` 只裁剪。不要恢复外层滚动、重复 RAF 补滚或正文 wheel 拦截。
+- “不要拦截 wheel”指不要用正文 wheel 补偿掩盖高度/滚动 owner 错误；大纲独立滚动区域在自身边界阻断事件泄漏属于输入所有权隔离，两者不能混为一谈。
+- 标准标题身份使用 `level + text + occurrence + fallbackIndex`；看到重复标题不能直接断言找错目标。
+- Linux Chromium 的类型检查、构建和浏览器 smoke 是同构证据，不是 Windows release 终验。Windows WebView2、系统缩放和实体滚轮/触控板有最终裁决权。
+- 工作区长期存在大量混合 WIP；尤其 `styles.css`、`App.tsx`、`.gitignore`、HANDOFF、memory 可能同时承载其他任务。修改和提交必须逐 hunk，禁止 reset/restore/clean 和 `git add .`。
+- 当前 `.gitignore` 默认忽略 `docs/*`；新增正式 docs 文件必须检查 `git check-ignore -v` 并添加精确例外，否则文档只存在本机、无法随项目回溯。
+- 产品迭代日志默认位于 `docs/PRODUCT_ITERATION_LOG.md`。完成并验证用户可感知变化后更新；未提交、未发布、目标平台未验证必须明确标注。
+- `HANDOFF.md` 只记录当前 session；`PROJECT_MEMORY.md` 记录长期偏好和工程知识；`PRODUCT_ITERATION_LOG.md` 记录产品行为演进；`KNOWN_FAILURES.md` 记录禁止恢复方案。
+
+### 下次一次性达到本轮效果的推荐提示词
+
+```text
+请接手 Serein 当前用户可见回归。先完整阅读项目 AGENTS.md、HANDOFF.md、docs/PRODUCT_ITERATION_LOG.md、docs/runbooks/KNOWN_FAILURES.md、docs/runbooks/PROJECT_MEMORY.md，以及 .agents/skills/serein-editor-regression-control/SKILL.md；运行 typora preflight。先检查 git status，保护所有既有 WIP，不要改旧 prototype。
+
+问题证据：我会提供视频/截图/文档。请先把输入动作冻结清楚：是单击一次、持续滚轮、触控板惯性、拖动还是键盘；记录窗口尺寸、平台、焦点对象、事件目标和 0–8000ms 的 selection/scrollTop/scrollHeight/目标坐标。先查产品迭代日志、KNOWN_FAILURES 和 Git 历史，告诉我它以前是否修过、旧根因和保护条件是什么、这次是旧根因复发还是新的相邻根因。
+
+按“目标→状态→误差→控制动作→反馈→修正→验证→沉淀”推进。先做能够推翻假设的最小复现；自动化反馈与初始判断冲突时必须撤回判断，不能为了维护原方案继续打补丁。只修最小共享根因，不做无关重构，不用重复 RAF、程序补滚、全量渲染、焦点延时或正文 wheel 拦截掩盖问题。
+
+验证必须覆盖：真实输入动作、相邻输入路径、边界状态、连续操作、至少 8 秒稳定性、Rich/Plain/代码块中相关路径、console/page errors、typecheck、测试和生产 build。Linux Chromium 只能作为同构证据；Windows WebView2/实体鼠标触控板未测必须明确写出，并以我的真实复测为最终反馈。
+
+完成后更新 docs/PRODUCT_ITERATION_LOG.md：写大概日期、目标/现象、关键实现、验证、状态、commit/版本状态、未验证平台；如果是回归必须关联旧条目并解释为什么旧门禁没拦住。长任务再覆盖更新 HANDOFF.md，把长期偏好、错误教训和项目约束追加到 PROJECT_MEMORY.md。除非我明确说 commit，否则不要提交；需要提交时逐 hunk 暂存，禁止 git add .。
+```
+
+### Skill 沉淀决策
+
+- 不新建职责重叠的 Skill；增强 `.agents/skills/serein-editor-regression-control/SKILL.md`。
+- 新增协议应覆盖：产品历史回溯、输入动作冻结、反证优先、时间稳定性、真实平台分层、产品迭代日志和回归关联。
+- 用 `.agents/skills/serein-editor-regression-control/evals/evals.json` 保存触发/结果测试场景；本轮只完成 Skill 和 eval 草案，尚未做 with-skill/旧版基线 A/B benchmark，不得称为量化最优版本。
+
+## 2026-08-18 大纲源码位置与 Rich 几何收敛边界
+
+- Source 行号、Markdown 字符位置和 heading identity 只能回答“目标是哪一行”，不能直接回答 Rich 中该标题距滚动容器顶部多少像素。Rich 标题字号/padding、引用、隐藏 fence、代码块和表格会改变虚拟高度；不要通过临时切 Source、行号比例或固定结构像素计算 Rich `scrollTop`。
+- 固定一次或两次 `requestMeasure` 不是稳定条件。离屏目标可能用掉多个周期才能进入真实 viewport；第一次可用的 `coordsAtPos()` 也可能仍处于 height map 更新前。大纲必须以实际标题坐标连续两个独立 CodeMirror 测量周期稳定为停止条件，并设置 generation 让快速连续点击只服从最后目标。
+- `lineBlockAt()` 适合把离屏目标推进 viewport；目标渲染后应使用 `coordsAtPos()` 对齐用户看到的标题文字。始终只写 `view.scrollDOM`，不得恢复外层滚动、`scrollHandler` 截获、模式切换、正文 wheel 补偿或固定延时。
+- 修改 CodeMirror 测量/StateField 后，旧 Vite HMR 可能继续提供旧模块。若源码和浏览器结果完全不随常量/逻辑变化，先通过实际 HTTP 模块内容核对版本，并用同一进程的干净 Vite + Chromium 重跑；不要把 stale harness 反馈当成产品事实继续改代码。
+
+## 2026-08-18 大纲事件反馈闭环、Windows 近似验证与测试资源管理
+
+### 本轮结果状态
+
+- 大纲 reveal 已从“固定次数/固定时机追逐几何”改为真实事件反馈闭环：初次检查、`scrollend` 和正文 `ResizeObserver` 反馈后判断目标是否真实可见；不可见才用 `lineBlockAt()` 推进 `view.scrollDOM`，可见后停止写入并短期只读观察回跳。
+- Windows Edge 151、1376×874、用户样本中，从 `vibe` 冷跳末尾 `sipeed_wiki` 首击在 800ms 内收敛，持续 8 秒无回跳；中部 `多路并行查 Bug` 首击稳定。Windows Edge 是 WebView2 的同引擎近似证据，不替代 Tauri release `.exe`。
+- Rich Frontmatter 改为始终原子隐藏原始 YAML；打开文件或进入 Rich 时，selection 若完全位于 YAML 内则移到正文起点。Source 保留原始 YAML，属性条与源码不再同时显示。
+- 最终 `npm run typecheck` 被本地 `node_modules` 缺少 `@codemirror/view` 阻断；没有为赶结果自动重装依赖。`git diff --check` 和 TSX 语法解析通过，Windows release 仍待用户构建终验。
+- 本轮浏览器、Vite 和端口均已释放；曾累计约 20 个 Edge 页面的问题已作为测试资源回归写入 Skill。
+
+### 用户偏好（本轮反复调整后的稳定结论）
+
+- 用户说录屏中没有滚轮或触摸板时，必须接受这是输入事实；不能为了维持旧判断继续用 wheel 泄漏解释纯大纲点击。
+- 用户关心的是“跳错”，不是跳转速度。立即跳到错误标题仍然是失败，不能把“很快”表述为改善或完成。
+- 用户不接受 Linux Chromium 通过就声称 Windows 可用；希望代理主动使用更接近 Windows 的 Edge/WebView2 同引擎环境，但最终 release `.exe` 仍由用户编译和手测。
+- 自动化不能污染用户桌面：不得留下浏览器页面、profile、进程或服务。代理自己启动的资源必须记录归属并在结束时精确释放。
+- 用户反复调过的行为不能因单点修复被想当然覆盖，尤其是 Frontmatter 的 Rich/Source 独占显示、大纲、selection/history、代码块、表格、链接和保存。
+- 用户接受直接反驳，但反驳必须基于用户输入事实、源码、几何、事件、视频或平台证据，并给出替代方案及利弊。
+- 排查耗时超过预期时，应主动报告当前证据、正在排除的变量和预计剩余时间，不能让用户只看到测试页面不断增加。
+
+### 从错误里学到的最佳实践
+
+1. 视频能证明可见故障，但不能自动证明隐藏输入；用户明确补充“纯点击”后必须冻结输入合同并撤回 wheel 归因。
+2. heading identity、Source 行号和 CodeMirror selection 正确，只证明找到了 Markdown 目标；Rich viewport 像素位置和虚拟 height map 是另外两层事实。
+3. `requestMeasure()` 连续空转不是独立反馈。它可能反复读取同一份离屏估算；下一次控制动作应等待真实 `scrollend` 或正文尺寸变化。
+4. `coordsAtPos()` 非空不等于目标已有可靠 DOM 几何。必须结合 `visibleRanges` 和真实 scroller viewport 判断。
+5. 目标一旦真实可见，继续写 `scrollTop` 会和 CodeMirror scroll anchoring 竞争，制造“先正确、立刻又跳回”。可见后必须切为只读观察。
+6. 目标不可见时，`lineBlockAt()` 只负责把目标推进 viewport；不要把它当成最终像素真相，也不要按 Source 行号比例换算。
+7. 校正上限必须来自真实最坏样本，而不是拍脑袋的 2/3/6 次。本次样本至少消耗 13 次有效反馈，当前安全上限为 16。
+8. 边界测试应覆盖中部、倒数第三、倒数第二和最后标题；“最后一个标题特例”会掩盖通用虚拟几何问题。
+9. stale HMR 会让浏览器继续运行旧常量和旧状态机。源码与结果矛盾时，先通过 HTTP 检查在线转换模块，再决定是否修改产品。
+10. 浏览器测试必须使用一次性 profile、精确 PID 和 `finally` 清理 target；结束时还要核对服务端口。产品断言通过但留下 20 个页面，测试仍然是不合格的。
+11. Windows Edge 属于比 Linux Chromium 更接近 WebView2 的证据层；只有最新 Windows release 包的用户反馈才能关闭平台终验。
+
+### 项目关键约束和坑
+
+- `.cm-scroller` / `view.scrollDOM` 是正文唯一滚动 owner；`.editor-surface` 只裁剪。禁止恢复外层滚动、`EditorView.scrollHandler`、固定延时、重复 RAF、正文 wheel 补偿、Source 行号比例、全文渲染或关闭虚拟化。
+- 大纲跳转必须区分 heading identity、selection、Rich viewport 和虚拟 height map；不能让 deferred React offset、Source 行号或 widget 缓存成为第二套坐标真相。
+- reveal 的旧 generation 必须在新 reveal、用户滚轮/触摸、正文点击/键盘、失焦、窗口缩放、文档变化和组件销毁时取消；observer/listener 必须随生命周期释放。
+- Rich 只显示 Frontmatter 属性条，Source 只显示原始 YAML；两者仍编辑同一个 Markdown buffer。不得为显示问题引入第二份 YAML 或改变保存格式、Vault 标签语义。
+- 工作区约有 39 项混合 WIP。提交必须逐路径/逐 hunk，禁止 `git add .`，不能把外部文件冲突、working-copy、Rust、App/CSS 等其他任务混入大纲检查点。
+- 用户样本可能含私密正文。日志、memory、Skill 和回复只保留标题名、几何和事件结论，不复制正文内容。
+- Windows Edge 测试使用一次性 profile，记录精确 PID；不复用会恢复标签页的 profile，不用宽泛 `pkill` 终止用户浏览器。
+
+### 下次一次性达到这次效果的推荐提示词
+
+```text
+请接手 /home/slam/Project/Serein 的大纲点击定位和 Frontmatter Rich/Source 回归。先完整阅读 AGENTS.md、HANDOFF.md、docs/PRODUCT_ITERATION_LOG.md、docs/runbooks/KNOWN_FAILURES.md、docs/runbooks/PROJECT_MEMORY.md、.agents/skills/serein-editor-regression-control/SKILL.md 和 references/outline-reveal-convergence.md；运行 python3 /home/slam/Sipeed/T_tools/agent_preflight.py --project typora，检查 dirty worktree 并保护所有既有 WIP。
+
+冻结输入事实：用户只连续单击大纲，没有滚轮或触摸板。问题是“立即跳到错误标题、重复点击才接近，有时先正确再跳回”，不是跳转慢。使用用户样本复现时不要输出或复制正文，只记录目标标题、实际可见标题、selection、visibleRanges、coordsAtPos、scrollTop/scrollHeight、窗口尺寸和系统缩放。
+
+按“目标→状态→误差→控制动作→反馈→修正→验证→沉淀”推进。必须分别验证 heading identity、CodeMirror selection、Rich viewport 真实几何和虚拟 height map；Source 行号只能证明目标身份，禁止用行号比例、临时切 Source、固定结构像素或最后标题特例计算 Rich scrollTop。
+
+正文唯一滚动 owner 是 .cm-scroller / view.scrollDOM，.editor-surface 只裁剪。初次 reveal 后，只由真实 scrollend 和正文 ResizeObserver 反馈触发下一次检查；目标不在 visibleRanges 或真实 viewport 时才允许用 lineBlockAt() 推进，目标可见后立即停止 scroll 写入，只保留短期只读监听捕获回跳。禁止 EditorView.scrollHandler、固定延时、重复 RAF、wheel 补偿、全文渲染和关闭虚拟化。新 reveal、用户输入、失焦、resize、文档变化和销毁必须取消旧闭环并释放 listener/observer。
+
+优先用干净 Vite + Windows Edge 做 WebView2 同引擎近似验证；每次先通过 HTTP 核对在线模块是当前源码，防止 stale HMR。覆盖中部、倒数第三、倒数第二和最后标题，首击后采样 8 秒，验证 selection 正确、目标真实可见且无回跳。Windows Edge 通过不能替代用户重新生成的 Tauri release .exe。
+
+测试脚本必须使用一次性浏览器 profile、记录精确 PID，在 finally 中关闭 target/进程/服务并确认端口释放；不得留下页面或宽泛终止用户浏览器。同步保护 Frontmatter：Rich 只见属性条，Source 只见完整 YAML，属性编辑仍写回同一 Markdown buffer；不得影响保存、dirty、Vault、链接、代码块、表格、图片和 undo/redo。
+
+完成前运行最小相关类型/语法检查、测试、build、git diff --check；若依赖缺失或 Windows release 未测，明确标注，不要包装成通过。完成后更新 PRODUCT_ITERATION_LOG、HANDOFF、PROJECT_MEMORY 和现有 Skill。提交时只暂存本轮源码与沉淀文件，不使用 git add .，不 push。
+```
+
+### Skill 沉淀
+
+- 不新建职责重复的 Skill；继续增强 `.agents/skills/serein-editor-regression-control/`。
+- 详细协议位于 `references/outline-reveal-convergence.md`，主 `SKILL.md` 只保留触发与路由，避免超过 500 行后继续堆细节。
+- `evals/evals.json` 新增纯点击尾部标题、先正确后回跳、stale HMR/页面泄漏和 Frontmatter 独占边界场景。
+- 当前 Skill 基于真实用户反馈与 Windows Edge 近似验证形成，是可用草案；未运行旧版/新版 with-skill 基准和量化评审，不称为量化最优版本。
