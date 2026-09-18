@@ -68,7 +68,7 @@ type QuickNoteContextMenuState = {
 };
 
 const defaultQuickNoteSettings: QuickNoteSettings = {
-  theme: "mint",
+  theme: "v6",
   language: "zh-CN",
   uiScale: 100,
   quickNoteSaveExt: "md",

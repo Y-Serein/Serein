@@ -27,7 +27,7 @@ export function clampEditorTabSize(value: number) {
 
 export const defaultSettings: AppSettings = {
   editorModePreferenceVersion: 4,
-  theme: "mint",
+  theme: "v6",
   language: "zh-CN",
   uiDensity: "comfortable",
   sidebarWidth: 240,

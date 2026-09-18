@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from "react";
+import type {
+  CSSProperties,
+  KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent as ReactMouseEvent,
+  ReactNode,
+  WheelEvent as ReactWheelEvent,
+} from "react";
 import { Clock3, FileText, Folder, FolderOpen, RotateCcw, Search, Trash2, Edit3 } from "lucide-react";
 import type { LeftPanelTab, VaultIndexStatus } from "../../app/store/appStore";
 import type { AppLanguage, appText } from "../../app/i18n";
@@ -54,6 +60,19 @@ type VaultSidebarProps = {
 
 const SEARCH_HISTORY_STORAGE_KEY = "serein.sidebar.searchHistory.v1";
 const MAX_SEARCH_HISTORY_ITEMS = 20;
+
+function containOutlineWheel(event: ReactWheelEvent<HTMLElement>) {
+  if (event.deltaY === 0) return;
+  const scroller = event.currentTarget.closest<HTMLElement>(".left-rail-scroll");
+  if (!scroller) return;
+
+  const atTop = scroller.scrollTop <= 0;
+  const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1;
+  if ((event.deltaY < 0 && atTop) || (event.deltaY > 0 && atBottom)) {
+    event.preventDefault();
+  }
+  event.stopPropagation();
+}
 
 function normalizeSearchHistoryItem(query: string) {
   return query.replace(/\r\n?/g, "\n").split("\n").map((line) => line.trim()).filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
@@ -647,7 +666,11 @@ export function VaultSidebar({
         ) : null}
 
         {tab === "outline" ? (
-          <div className="outline-list sidebar-outline" role="tabpanel">
+          <div
+            className="outline-list sidebar-outline"
+            role="tabpanel"
+            onWheel={containOutlineWheel}
+          >
             {outline.length ? outline.map((item, index) => (
               <button
                 key={`${item.text}-${index}`}

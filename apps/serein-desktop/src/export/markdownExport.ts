@@ -6,7 +6,6 @@ import {
 import { isMarkdownTableDelimiterCell } from "../shared/markdown.js";
 import type { RenderedMermaidBlock } from "../shared/mermaid.js";
 import {
-  extractLatexDocumentBody,
   normalizeLatexDocumentForExport,
   parseLatexExportStructure,
 } from "./latexDocument.js";

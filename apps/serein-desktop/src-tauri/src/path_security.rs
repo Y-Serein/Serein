@@ -32,8 +32,7 @@ pub fn ensure_supported_export_path(path: &str, format: &str) -> Result<(), Stri
 pub fn ensure_supported_image_name(name: &str) -> Result<String, String> {
     let clean = name
         .trim()
-        .replace('\\', "_")
-        .replace('/', "_")
+        .replace(['\\', '/'], "_")
         .replace('\0', "");
     let clean = clean.trim_matches('.').trim();
     if clean.is_empty() {

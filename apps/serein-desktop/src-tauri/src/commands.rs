@@ -4,7 +4,7 @@ use crate::{
     global_hotkey,
     model::{
         ImportedAsset, LocalAssetData, MarkdownFile, VaultDirectory, VaultIndexResponse,
-        VaultInitResponse, VaultWorkspaceState,
+        VaultInitResponse, VaultWorkspaceState, WorkingCopySnapshot,
     },
     path_security::{ensure_supported_text_path, is_supported_text_path},
     vault,
@@ -96,9 +96,32 @@ pub fn write_markdown_file(
     content: String,
     expected_modified_at_ms: Option<u64>,
     expected_size: Option<u64>,
+    force_overwrite: bool,
 ) -> Result<crate::model::SavedMarkdownFile, String> {
     let backup_root = app_data_dir(&app)?.join("backups");
-    fs_ops::write_markdown_file(path, content, expected_modified_at_ms, expected_size, backup_root)
+    fs_ops::write_markdown_file(
+        path,
+        content,
+        expected_modified_at_ms,
+        expected_size,
+        force_overwrite,
+        backup_root,
+    )
+}
+
+#[tauri::command]
+pub fn read_working_copy(app: AppHandle) -> Result<Option<WorkingCopySnapshot>, String> {
+    crate::working_copy::read_working_copy(app_data_dir(&app)?)
+}
+
+#[tauri::command]
+pub fn write_working_copy(app: AppHandle, snapshot: WorkingCopySnapshot) -> Result<(), String> {
+    crate::working_copy::write_working_copy(app_data_dir(&app)?, snapshot)
+}
+
+#[tauri::command]
+pub fn clear_working_copy(app: AppHandle) -> Result<(), String> {
+    crate::working_copy::clear_working_copy(app_data_dir(&app)?)
 }
 
 #[tauri::command]

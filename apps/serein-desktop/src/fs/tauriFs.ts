@@ -8,6 +8,7 @@ import type {
   VaultInitResponse,
   VaultIndexResponse,
   VaultWorkspaceState,
+  WorkingCopySnapshot,
 } from "../app/types";
 
 function isTauriRuntime() {
@@ -67,16 +68,30 @@ export function writeMarkdownFile(
   content: string,
   expectedModifiedAtMs?: number | null,
   expectedSize?: number | null,
+  options: { forceOverwrite?: boolean } = {},
 ) {
   return invoke<SavedMarkdownFileResponse>("write_markdown_file", {
     path,
     content,
     expectedModifiedAtMs: expectedModifiedAtMs ?? null,
     expectedSize: expectedSize ?? null,
+    forceOverwrite: Boolean(options.forceOverwrite),
   }).then((file) => ({
     ...file,
     content,
   }));
+}
+
+export function readWorkingCopy() {
+  return invoke<WorkingCopySnapshot | null>("read_working_copy");
+}
+
+export function writeWorkingCopy(snapshot: WorkingCopySnapshot) {
+  return invoke<void>("write_working_copy", { snapshot });
+}
+
+export function clearWorkingCopy() {
+  return invoke<void>("clear_working_copy");
 }
 
 export function writeExportFile(path: string, format: "html" | "pdf" | "docx", bytes: number[]) {

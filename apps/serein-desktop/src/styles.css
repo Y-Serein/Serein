@@ -820,6 +820,7 @@ button:disabled {
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 
 .sidebar-tabs {
@@ -2210,15 +2211,23 @@ button:disabled {
 .serein-buffer-rich .serein-buffer-structure-line {
   position: relative;
   box-sizing: border-box;
-  margin-left: var(--serein-quote-indent, 0px);
   padding-right: 16px;
 }
 
 .serein-buffer-rich .serein-buffer-quote-line {
-  border-left: 3px solid color-mix(in srgb, var(--accent-cool) 64%, var(--line));
-  background: color-mix(in srgb, var(--accent-cool) 7%, transparent);
+  background-color: color-mix(in srgb, var(--accent-cool) 7%, transparent);
+  background-image: repeating-linear-gradient(
+    to right,
+    color-mix(in srgb, var(--accent-cool) 64%, var(--line)) 0,
+    color-mix(in srgb, var(--accent-cool) 64%, var(--line)) 3px,
+    transparent 3px,
+    transparent 22px
+  );
+  background-position: left top;
+  background-repeat: no-repeat;
+  background-size: var(--serein-quote-rail-width, 3px) 100%;
   color: color-mix(in srgb, var(--ink) 86%, var(--muted));
-  padding-left: 14px;
+  padding-left: calc(14px + var(--serein-quote-indent, 0px));
 }
 
 .serein-buffer-rich .serein-buffer-quote-start {
@@ -2258,7 +2267,11 @@ button:disabled {
 }
 
 .serein-buffer-rich .serein-buffer-quote-line.serein-buffer-list-line {
-  padding-left: calc(30px + var(--serein-list-indent, 0px));
+  padding-left: calc(30px + var(--serein-quote-indent, 0px) + var(--serein-list-indent, 0px));
+}
+
+.serein-buffer-rich .serein-buffer-quote-line.serein-buffer-list-line::before {
+  left: calc(2px + var(--serein-quote-indent, 0px) + var(--serein-list-indent, 0px));
 }
 
 .serein-text-buffer-editor .serein-buffer-code-fence-line,
@@ -3810,6 +3823,94 @@ mjx-container[display][width="full"] {
   border-color: color-mix(in srgb, var(--accent) 48%, var(--line)) !important;
   background: color-mix(in srgb, var(--accent) 13%, var(--paper));
   color: var(--accent);
+}
+
+.external-conflict-backdrop {
+  z-index: 28;
+}
+
+.external-conflict-dialog {
+  width: min(620px, calc(100vw - 48px));
+  max-height: calc(100vh - var(--chrome-height) - 48px);
+  overflow: auto;
+}
+
+.external-conflict-dialog.comparing {
+  width: min(1040px, calc(100vw - 48px));
+}
+
+.external-conflict-header > div {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.external-conflict-header span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: calc(11px * var(--ui-scale, 1));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.external-conflict-error {
+  margin: 0;
+  border: 1px solid color-mix(in srgb, var(--danger, #a34747) 38%, var(--line));
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--danger, #a34747) 8%, var(--paper));
+  color: var(--danger, #a34747);
+  padding: 9px 10px;
+  font-size: calc(12px * var(--ui-scale, 1));
+  line-height: 1.45;
+}
+
+.external-conflict-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-height: 320px;
+  gap: 10px;
+}
+
+.external-conflict-compare label {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  gap: 6px;
+  color: var(--muted);
+  font-size: calc(11px * var(--ui-scale, 1));
+  font-weight: 700;
+}
+
+.external-conflict-compare textarea {
+  width: 100%;
+  min-height: 300px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 10px;
+  font: calc(12px * var(--ui-scale, 1)) / 1.55 var(--editor-font, monospace);
+  tab-size: var(--editor-tab-size, 2);
+  white-space: pre;
+}
+
+.external-conflict-hints {
+  display: grid;
+  gap: 3px;
+  color: var(--muted);
+  font-size: calc(11px * var(--ui-scale, 1));
+  line-height: 1.4;
+}
+
+.external-conflict-actions {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 760px) {
+  .external-conflict-compare {
+    grid-template-columns: 1fr;
+  }
 }
 
 .quickstart-backdrop {
@@ -5980,32 +6081,32 @@ body.quick-note-body {
   --topbar-height: 32px;
   --chrome-height: calc(var(--titlebar-height) + var(--topbar-height));
   --font-ui: "Segoe UI Variable Text", "Avenir Next", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --font-mono: "Cascadia Code", "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
+  --font-mono: "Cascadia Code", "Cascadia Mono", Consolas, "SFMono-Regular", "Noto Sans Mono CJK SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", monospace;
   gap: 0;
   padding: 0;
   background: var(--surface-bg);
 }
 
 .desktop-shell[data-theme="mint"] {
-  --surface-bg: #b9d9cf;
-  --surface-panel: #cfe7dd;
-  --surface-panel-muted: #dceee7;
-  --surface-panel-raised: #eef8f3;
-  --line-subtle: rgba(28, 54, 46, 0.12);
-  --line-strong: rgba(28, 54, 46, 0.2);
-  --text-primary: #18231f;
-  --text-secondary: #53615b;
-  --text-muted: #5d6b64;
-  --accent: #2f786c;
-  --accent-soft: rgba(47, 120, 108, 0.11);
-  --accent-strong: #205f55;
+  --surface-bg: #afcfc4;
+  --surface-panel: #c6ded4;
+  --surface-panel-muted: #d7e9e0;
+  --surface-panel-raised: #f7fbf8;
+  --line-subtle: rgba(30, 63, 53, 0.14);
+  --line-strong: rgba(30, 63, 53, 0.22);
+  --text-primary: #182721;
+  --text-secondary: #53675f;
+  --text-muted: #71847c;
+  --accent: #2e786b;
+  --accent-soft: rgba(46, 120, 107, 0.1);
+  --accent-strong: #1e5f54;
   --shell-glow: transparent;
-  --shell-bg-start: #b9d9cf;
-  --shadow-soft: 0 1px 0 rgba(255, 255, 255, 0.7), 0 12px 28px rgba(28, 54, 46, 0.08);
-  --shadow-panel: 0 0 0 1px rgba(28, 54, 46, 0.08), 0 16px 34px rgba(28, 54, 46, 0.12);
-  --editor-surface: #eef8f3;
-  --editor-paper: #eef8f3;
-  --code-surface: #dceee7;
+  --shell-bg-start: #afcfc4;
+  --shadow-soft: 0 1px 0 rgba(255, 255, 255, 0.68), 0 10px 28px rgba(25, 60, 50, 0.07);
+  --shadow-panel: 0 0 0 1px rgba(30, 63, 53, 0.08), 0 18px 42px rgba(25, 60, 50, 0.1);
+  --editor-surface: #e5f0ea;
+  --editor-paper: #fbfcf9;
+  --code-surface: #d6e8df;
   --radius-panel: 6px;
   --radius-control: 4px;
 }
@@ -6157,6 +6258,11 @@ body.quick-note-body {
 .workspace-row.selected {
   background: var(--accent-soft);
   box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.workspace-row:hover:not(.active):not(.selected),
+.workspace-row:focus-within:not(.active):not(.selected) {
+  background: color-mix(in srgb, var(--surface-panel-muted) 62%, transparent);
 }
 
 .workspace-center,
@@ -6316,7 +6422,7 @@ body.quick-note-body {
 
 .link-item:hover,
 .link-item:focus-visible {
-  background: var(--surface-panel-muted);
+  background: var(--accent-soft);
   transform: none;
 }
 
@@ -6354,6 +6460,100 @@ body.quick-note-body {
 .desktop-shell[data-theme="mint"] .quickstart-panel,
 .desktop-shell[data-theme="mint"] .floating-knowledge-panel .knowledge-panel {
   background: #f6f8f5;
+}
+
+/* v6 follows the QQ reference's celadon layering: lighter tool rail,
+   a soft horizontal chrome wash, and distinct but adjacent work surfaces. */
+.desktop-shell[data-theme="v6"] {
+  --v6-chrome-start: #d2eae0;
+  --v6-chrome-end: #b0d5c7;
+  --v6-rail-surface: #c9e1d9;
+  --v6-ribbon-surface: var(--v6-rail-surface);
+  --v6-sidebar-surface: var(--v6-rail-surface);
+  --v6-sidebar-muted: #cee5de;
+  --v6-editor-surface: #c1ded4;
+  --v6-paper-surface: var(--v6-editor-surface);
+  --v6-rail-line: rgba(36, 91, 82, 0.14);
+  --v6-rail-line-strong: rgba(36, 91, 82, 0.22);
+  --v6-chrome-gradient: linear-gradient(108deg, var(--v6-chrome-start) 0%, #c8e1d8 48%, var(--v6-chrome-end) 100%);
+  background: var(--surface-bg);
+}
+
+.desktop-shell[data-theme="v6"] .app-chrome {
+  border-bottom: 0;
+  background: var(--v6-chrome-gradient);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.34), 0 1px 2px rgba(36, 91, 82, 0.06);
+  backdrop-filter: none;
+}
+
+.desktop-shell[data-theme="v6"] .window-titlebar,
+.desktop-shell[data-theme="v6"] .menu-bar {
+  background: transparent;
+}
+
+.desktop-shell[data-theme="v6"] .menu-bar {
+  border-bottom-color: transparent;
+}
+
+.desktop-shell[data-theme="v6"] .workspace-ribbon {
+  border-right-color: transparent;
+  background: var(--v6-ribbon-surface);
+  box-shadow: inset -1px 0 rgba(255, 255, 255, 0.28), 1px 0 2px rgba(36, 91, 82, 0.055);
+}
+
+.desktop-shell[data-theme="v6"] .ribbon-button {
+  color: color-mix(in srgb, var(--text-primary) 62%, transparent);
+}
+
+.desktop-shell[data-theme="v6"] .left-rail {
+  border-right-color: transparent;
+  background: var(--v6-sidebar-surface);
+  box-shadow: inset -1px 0 rgba(255, 255, 255, 0.28), 1px 0 2px rgba(36, 91, 82, 0.055);
+}
+
+.desktop-shell[data-theme="v6"] .left-rail .sidebar-tabs,
+.desktop-shell[data-theme="v6"] .left-rail .workspace-root {
+  background: var(--v6-sidebar-surface);
+}
+
+.desktop-shell[data-theme="v6"] .right-rail {
+  border-left-color: transparent;
+  background: color-mix(in srgb, var(--surface-panel) 72%, var(--surface-bg));
+  box-shadow: inset 1px 0 rgba(255, 255, 255, 0.28), -1px 0 2px rgba(36, 91, 82, 0.055);
+}
+
+.desktop-shell[data-theme="v6"] .workspace-center {
+  background: var(--v6-editor-surface);
+}
+
+.desktop-shell[data-theme="v6"] .workspace-tabbar,
+.desktop-shell[data-theme="v6"] .knowledge-tabs.ui-segmented-tabs {
+  background: color-mix(in srgb, var(--v6-sidebar-muted) 64%, var(--v6-editor-surface));
+}
+
+.desktop-shell[data-theme="v6"] .workspace-center .serein-text-buffer-editor,
+.desktop-shell[data-theme="v6"] .workspace-center .editor-loading {
+  background-color: var(--v6-paper-surface);
+}
+
+.desktop-shell[data-theme="v6"] .workspace-center .serein-text-buffer-editor .cm-editor,
+.desktop-shell[data-theme="v6"] .workspace-center .editor-loading {
+  background-color: var(--v6-paper-surface);
+  background-image: url("./assets/v6-celadon-ornament.svg");
+  background-position: 7% 11%;
+  background-repeat: no-repeat;
+  background-size: min(560px, 64%) auto;
+}
+
+.desktop-shell[data-theme="v6"] .workspace-center .workspace-tabbar,
+.desktop-shell[data-theme="v6"] .workspace-center .workspace-statusbar {
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.22), 0 1px 2px rgba(36, 91, 82, 0.045);
+}
+
+.desktop-shell[data-theme="v6"] .workspace-statusbar,
+.desktop-shell[data-theme="v6"] .sidebar-statusbar {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--v6-sidebar-muted) 68%, var(--v6-editor-surface));
 }
 
 .palette-backdrop,

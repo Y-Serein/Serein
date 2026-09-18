@@ -9,7 +9,6 @@ import {
   defaultSettings,
 } from "./app/defaults";
 import { appText } from "./app/i18n";
-import type { AppLanguage } from "./app/i18n";
 import { useAppStore } from "./app/store/appStore";
 import type { AppDialogResult } from "./app/store/appStore";
 import type {
@@ -17,14 +16,13 @@ import type {
   DocumentViewMode,
   EditorMode,
   AppSettings,
-  SaveFileExt,
-  ThemeStyle,
-  UIDensity,
   VaultIndexFileResponse,
   VaultTreeEntry,
   VaultWorkspaceState,
   WindowState,
   CloseButtonBehavior,
+  MarkdownFileResponse,
+  WorkingCopySnapshot,
 } from "./app/types";
 import {
   defaultShortcutRegistry,
@@ -41,6 +39,7 @@ import { directoryFromResponse, preserveLoadedDirectoryChildren, updateVaultNode
 import { AppContextMenu } from "./features/context-menu/AppContextMenu";
 import type { AppContextMenuItem, ContextMenuIcon } from "./features/context-menu/AppContextMenu";
 import { AppDialogHost } from "./features/dialogs/AppDialogHost";
+import { ExternalFileConflictDialog } from "./features/dialogs/ExternalFileConflictDialog";
 import { EditorWorkspace } from "./features/editor-workspace/EditorWorkspace";
 import { markdownToDocxBytes } from "./export/docxExport";
 import { collectLocalImageSources, htmlDocument, utf8Bytes } from "./export/markdownExport";
@@ -58,6 +57,7 @@ import { readDesktopClipboardText, writeDesktopClipboardText } from "./services/
 import {
   configureGlobalQuickNoteShortcut,
   configureGlobalRevealShortcut,
+  clearWorkingCopy,
   createVaultEntry,
   deleteVaultEntry,
   hideMainWindowToTray,
@@ -67,6 +67,7 @@ import {
   openQuickNoteWindow,
   openExternalTarget,
   readInitialOpenFile,
+  readWorkingCopy,
   readLocalAssetDataUrl,
   readMarkdownFile,
   readVaultIndexFiles,
@@ -76,6 +77,7 @@ import {
   searchVaultTagFiles,
   writeExportFile,
   writeMarkdownFile,
+  writeWorkingCopy,
   writeVaultWorkspaceState,
 } from "./services/files";
 import type { QuickNoteInitialSurface } from "./services/files";
@@ -90,6 +92,11 @@ import {
   normalizeImageAttachmentFolder,
   writeSettings,
 } from "./services/settings";
+import {
+  createWorkingCopySnapshot,
+  parseWorkingCopySnapshot,
+  restoreWorkingCopyNote,
+} from "./recovery/workingCopy";
 import {
   countDocumentText,
   ensureSaveExtension,
@@ -132,6 +139,11 @@ import {
 import type { VaultIndex, VaultIndexedFile, VaultLink, VaultSearchResult, VaultUnlinkedMention } from "./vault";
 import { buildVaultIndexAsync } from "./vault/buildIndexAsync";
 import {
+  applyTextFileRewriteTransaction,
+  FileRewriteTransactionError,
+} from "./vault/rewriteTransaction";
+import type { PreparedTextFileRewrite } from "./vault/rewriteTransaction";
+import {
   applyLineEnding,
   createDraftNote,
   createEmptyNote,
@@ -149,6 +161,8 @@ import "./styles.css";
 const DIRECTORY_INDEX_FILE_NAMES = ["index.md", "index.markdown", "index.txt", "readme.md", "readme.markdown", "readme.txt"];
 const WINDOW_ACTION_TIMEOUT_MS = 1500;
 const WINDOW_STATE_SAVE_DELAY_MS = 400;
+const WORKING_COPY_SAVE_DELAY_MS = 1000;
+const FILE_CONFLICT_ERROR_PREFIX = "SEREIN_FILE_CONFLICT:";
 const MIN_EDITOR_FONT_SIZE = 14;
 const MAX_EDITOR_FONT_SIZE = 24;
 const MIN_CENTER_GRAPH_WIDTH = 320;
@@ -160,6 +174,13 @@ const QUICK_NOTE_MAX_WIDTH = 1200;
 const QUICK_NOTE_MAX_HEIGHT = 1200;
 const QUICK_NOTE_MAX_POSITION = 100000;
 type PaletteMode = "quickOpen" | "command";
+type ExternalFileConflictState = {
+  key: string;
+  noteId: string;
+  filePath: string;
+  diskFile: MarkdownFileResponse | null;
+  diskError: string | null;
+};
 type ContextMenuState = {
   x: number;
   y: number;
@@ -173,6 +194,7 @@ type SourceLocationTarget = {
 };
 type NativeEditCommand = "cut" | "copy" | "paste" | "undo" | "redo" | "selectAll";
 const SEARCH_SEED_MAX_LENGTH = 160;
+const NATIVE_TEXT_INPUT_TYPES = new Set(["", "email", "number", "password", "search", "tel", "text", "url"]);
 
 function isEditorTarget(target: EventTarget | null) {
   return target instanceof HTMLElement
@@ -229,18 +251,12 @@ function clearWindowSelectionSoon() {
   window.setTimeout(clearWindowSelection, 80);
 }
 
-function isEditorTextControlTarget(target: EventTarget | null) {
-  return target instanceof HTMLElement
-    && Boolean(target.closest(".serein-text-buffer-editor, .cm-editor"));
-}
-
 function nativeTextControlFromTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return null;
   const control = target.closest("input, textarea");
   if (control instanceof HTMLTextAreaElement) return control;
   if (!(control instanceof HTMLInputElement)) return null;
-  const textInputTypes = new Set(["", "email", "number", "password", "search", "tel", "text", "url"]);
-  return textInputTypes.has(control.type) ? control : null;
+  return NATIVE_TEXT_INPUT_TYPES.has(control.type) ? control : null;
 }
 
 function canUseNativeTextControl(control: HTMLInputElement | HTMLTextAreaElement | null): control is HTMLInputElement | HTMLTextAreaElement {
@@ -695,6 +711,10 @@ function readableError(error: unknown) {
   return message.length > 180 ? `${message.slice(0, 177)}...` : message;
 }
 
+function isFileConflictError(error: unknown) {
+  return String(error).includes(FILE_CONFLICT_ERROR_PREFIX);
+}
+
 const imageFileFilters = [{ name: "Images", extensions: ["png", "jpg", "jpeg", "gif", "webp", "svg"] }];
 
 export default function App() {
@@ -827,12 +847,14 @@ export default function App() {
   const editorSurfaceRef = useRef<HTMLElement | null>(null);
   const lastFocusedNativeTextControlRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const saveBeforeContinueRef = useRef<(() => Promise<boolean>) | null>(null);
+  const clearWorkingCopyRef = useRef<(() => Promise<void>) | null>(null);
   const saveActiveNoteRef = useRef<((options?: { trustDirtyFlag?: boolean }) => Promise<boolean>) | null>(null);
   const backgroundSaveTimerRef = useRef<number | null>(null);
   const backgroundSaveQueuedRef = useRef(false);
   const backgroundSaveRunningRef = useRef<Promise<boolean> | null>(null);
   const restoredVaultRef = useRef(false);
   const restoredStandaloneFileRef = useRef(false);
+  const checkedWorkingCopyRef = useRef(false);
   const checkedInitialOpenFileRef = useRef(false);
   const loadedDemoVaultRef = useRef(false);
   const pendingHeadingRef = useRef<string | null>(null);
@@ -851,9 +873,17 @@ export default function App() {
   const windowActionPendingRef = useRef(false);
   const appInitiatedWindowCloseRef = useRef(false);
   const externalConflictKeyRef = useRef<string | null>(null);
+  const workingCopySaveTimerRef = useRef<number | null>(null);
+  const workingCopyOperationChainRef = useRef<Promise<void>>(Promise.resolve());
+  const workingCopyErrorShownRef = useRef(false);
+  const workingCopyRecoveryBlockedRef = useRef(false);
   const imagePreviewCacheRef = useRef<Map<string, string>>(new Map());
   const imagePreviewSignatureRef = useRef<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [workingCopyChecked, setWorkingCopyChecked] = useState(false);
+  const [externalFileConflict, setExternalFileConflict] = useState<ExternalFileConflictState | null>(null);
+  const [externalConflictBusy, setExternalConflictBusy] = useState(false);
+  const [externalConflictActionError, setExternalConflictActionError] = useState<string | null>(null);
   const [pendingSourceLocation, setPendingSourceLocation] = useState<SourceLocationTarget | null>(null);
   const [imagePreviewMap, setImagePreviewMap] = useState<Record<string, string>>({});
   const [activeUnlinkedMentions, setActiveUnlinkedMentions] = useState<VaultUnlinkedMention[]>([]);
@@ -902,26 +932,6 @@ export default function App() {
   const vaultTags = useMemo(() => (
     tagFeaturesEnabled ? listVaultTags(vaultIndex, activeIndexedFile) : []
   ), [activeIndexedFile, tagFeaturesEnabled, vaultIndex]);
-  const wikiLinkSuggestions = useMemo(() => {
-    if (!vaultIndex) return [];
-    const baseNameCounts = new Map<string, number>();
-    for (const file of vaultIndex.files) {
-      const baseName = stripExtension(pathFileName(file.relativePath)).toLocaleLowerCase();
-      baseNameCounts.set(baseName, (baseNameCounts.get(baseName) ?? 0) + 1);
-    }
-
-    return vaultIndex.files.map((file) => {
-      const baseName = stripExtension(pathFileName(file.relativePath));
-      const target = (baseNameCounts.get(baseName.toLocaleLowerCase()) ?? 0) > 1
-        ? stripExtension(file.relativePath)
-        : baseName;
-      return {
-        target,
-        label: file.title || baseName,
-        description: file.relativePath,
-      };
-    });
-  }, [vaultIndex]);
   const centerGraph = useMemo(() => {
     if (!centerGraphOpen) return createGlobalGraph(null);
     return createGlobalGraph(vaultIndex, {
@@ -942,11 +952,11 @@ export default function App() {
   useEffect(() => {
     const handleFocusIn = (event: FocusEvent) => {
       const control = nativeTextControlFromTarget(event.target);
-      if (control && !isEditorTextControlTarget(control)) {
+      if (control && !isEditorTarget(control)) {
         lastFocusedNativeTextControlRef.current = control;
         return;
       }
-      if (isEditorTextControlTarget(event.target)) {
+      if (isEditorTarget(event.target)) {
         lastFocusedNativeTextControlRef.current = null;
       }
     };
@@ -1131,7 +1141,39 @@ export default function App() {
     t.prompts.closeBehaviorTrayDescription,
   ]);
 
-  const confirmDiscardUnsavedChanges = useCallback(async () => {
+  const queueWorkingCopyOperation = useCallback((snapshot: WorkingCopySnapshot | null) => {
+    const operation = workingCopyOperationChainRef.current
+      .catch(() => undefined)
+      .then(() => (snapshot ? writeWorkingCopy(snapshot) : clearWorkingCopy()));
+    workingCopyOperationChainRef.current = operation;
+    return operation;
+  }, []);
+
+  const clearWorkingCopyNow = useCallback(async () => {
+    if (workingCopySaveTimerRef.current !== null) {
+      window.clearTimeout(workingCopySaveTimerRef.current);
+      workingCopySaveTimerRef.current = null;
+    }
+    try {
+      await queueWorkingCopyOperation(null);
+      workingCopyErrorShownRef.current = false;
+    } catch (error) {
+      console.warn("Failed to clear working-copy recovery data", error);
+    }
+  }, [queueWorkingCopyOperation]);
+
+  useEffect(() => {
+    clearWorkingCopyRef.current = clearWorkingCopyNow;
+    return () => {
+      if (clearWorkingCopyRef.current === clearWorkingCopyNow) {
+        clearWorkingCopyRef.current = null;
+      }
+    };
+  }, [clearWorkingCopyNow]);
+
+  const confirmDiscardUnsavedChanges = useCallback(async (
+    options: { clearWorkingCopyOnDiscard?: boolean } = {},
+  ) => {
     if (!notes.some((note) => note.dirty)) return true;
     const choice = await showChoiceDialog(t.prompts.unsavedChangesTitle, [
       {
@@ -1146,7 +1188,12 @@ export default function App() {
       },
     ], t.prompts.unsavedChangesMessage);
 
-    if (choice === "discard") return true;
+    if (choice === "discard") {
+      if (options.clearWorkingCopyOnDiscard) {
+        await clearWorkingCopyRef.current?.();
+      }
+      return true;
+    }
     if (choice !== "save") return false;
 
     return saveBeforeContinueRef.current ? saveBeforeContinueRef.current() : false;
@@ -1364,7 +1411,7 @@ export default function App() {
       }
 
       attemptedBehavior = "exit";
-      if (!await confirmDiscardUnsavedChanges()) return;
+      if (!await confirmDiscardUnsavedChanges({ clearWorkingCopyOnDiscard: true })) return;
       await destroyCurrentWindow();
     } catch (error) {
       console.warn("Failed to close window", error);
@@ -1394,7 +1441,7 @@ export default function App() {
     setSettingsOpen(false);
 
     try {
-      if (!await confirmDiscardUnsavedChanges()) return;
+      if (!await confirmDiscardUnsavedChanges({ clearWorkingCopyOnDiscard: true })) return;
       await destroyCurrentWindow();
     } catch (error) {
       console.warn("Failed to exit window", error);
@@ -1519,6 +1566,54 @@ export default function App() {
       return noteWithMarkdown(note, normalizedMarkdown);
     }));
   }, [activeNoteId, setNotes]);
+
+  useEffect(() => {
+    if (
+      !workingCopyChecked
+      || workingCopyRecoveryBlockedRef.current
+      || !isTauriRuntime()
+      || demoVaultMode
+      || isEmptyPlaceholder(activeNote)
+    ) {
+      return undefined;
+    }
+    if (workingCopySaveTimerRef.current !== null) {
+      window.clearTimeout(workingCopySaveTimerRef.current);
+      workingCopySaveTimerRef.current = null;
+    }
+
+    if (!activeNote.dirty) {
+      void queueWorkingCopyOperation(null).catch((error) => {
+        console.warn("Failed to clear saved working-copy recovery data", error);
+      });
+      return undefined;
+    }
+
+    const snapshot = createWorkingCopySnapshot(activeNote, vaultRoot);
+    if (!snapshot) return undefined;
+    workingCopySaveTimerRef.current = window.setTimeout(() => {
+      workingCopySaveTimerRef.current = null;
+      void queueWorkingCopyOperation(snapshot)
+        .then(() => {
+          workingCopyErrorShownRef.current = false;
+        })
+        .catch((error) => {
+          console.error("Failed to persist working-copy recovery data", error);
+          if (workingCopyErrorShownRef.current) return;
+          workingCopyErrorShownRef.current = true;
+          setSaveError(t.errors.workingCopySaveFailed);
+          setSaveStatus("error");
+          setToastMessage(t.errors.workingCopySaveFailed);
+        });
+    }, WORKING_COPY_SAVE_DELAY_MS);
+
+    return () => {
+      if (workingCopySaveTimerRef.current !== null) {
+        window.clearTimeout(workingCopySaveTimerRef.current);
+        workingCopySaveTimerRef.current = null;
+      }
+    };
+  }, [activeNote, demoVaultMode, queueWorkingCopyOperation, t.errors.workingCopySaveFailed, vaultRoot, workingCopyChecked]);
 
   const loadVaultDirectory = useCallback(async (relativePath = "", root = vaultRoot) => {
     if (!root) {
@@ -1690,6 +1785,9 @@ export default function App() {
     }
     setSaveError(null);
     setSaveStatus("saved");
+    externalConflictKeyRef.current = null;
+    setExternalFileConflict(null);
+    setExternalConflictActionError(null);
   }, [activeNote, persistVaultPatch, setVaultIndex, vaultIndexStatus, vaultRoot, vaultWorkspace.recentFiles]);
 
   const openMarkdownFile = useCallback(async (path: string, options: {
@@ -1844,7 +1942,45 @@ export default function App() {
     setVaultTree,
   ]);
 
-  const saveNoteToPath = useCallback(async (note: Note, path: string) => {
+  const presentExternalFileConflict = useCallback(async (
+    note: Note,
+    options: { diskFile?: MarkdownFileResponse | null; diskError?: unknown } = {},
+  ) => {
+    if (!note.filePath) return;
+    let diskFile = options.diskFile;
+    let diskError = options.diskError ? readableError(options.diskError) : null;
+    if (diskFile === undefined && !diskError) {
+      try {
+        diskFile = await readMarkdownFile(note.filePath);
+      } catch (error) {
+        diskFile = null;
+        diskError = readableError(error);
+      }
+    }
+    const key = diskFile
+      ? `${diskFile.path}:${diskFile.modifiedAtMs ?? "unknown"}:${diskFile.size}`
+      : `${note.filePath}:unreadable`;
+    externalConflictKeyRef.current = key;
+    setExternalConflictActionError(null);
+    setExternalFileConflict({
+      key,
+      noteId: note.id,
+      filePath: note.filePath,
+      diskFile: diskFile ?? null,
+      diskError,
+    });
+    setSaveError(t.status.externalFileConflict);
+    setSaveStatus("error");
+  }, [setSaveError, setSaveStatus, t.status.externalFileConflict]);
+
+  const saveNoteToPath = useCallback(async (
+    note: Note,
+    path: string,
+    options: {
+      expectedDisk?: { modifiedAtMs: number | null; size: number };
+      forceOverwrite?: boolean;
+    } = {},
+  ) => {
     const normalizedPath = ensureSaveExtension(path, defaultSaveExt);
     const markdownToSave = note.dirty ? note.markdown : (note.savedMarkdown ?? note.markdown);
     const contentToWrite = applyLineEnding(markdownToSave, note.lineEnding ?? "lf");
@@ -1854,8 +1990,13 @@ export default function App() {
     const file = await writeMarkdownFile(
       normalizedPath,
       contentToWrite,
-      isExistingFileSave ? note.fileModifiedAtMs : null,
-      isExistingFileSave ? note.fileSize : null,
+      options.expectedDisk
+        ? options.expectedDisk.modifiedAtMs
+        : (isExistingFileSave ? note.fileModifiedAtMs : null),
+      options.expectedDisk
+        ? options.expectedDisk.size
+        : (isExistingFileSave ? note.fileSize : null),
+      { forceOverwrite: options.forceOverwrite },
     );
     const nextNote: Note = {
       ...note,
@@ -1935,6 +2076,9 @@ export default function App() {
     const savedSnapshotStillCurrent = activeNoteRef.current?.id === note.id
       && markdownEqualForDirty(activeNoteRef.current.markdown, markdownToSave);
     setSavedAt(new Date());
+    externalConflictKeyRef.current = null;
+    setExternalFileConflict((current) => current?.noteId === note.id ? null : current);
+    setExternalConflictActionError(null);
     setSaveError(null);
     setSaveStatus(savedSnapshotStillCurrent ? "saved" : "idle");
   }, [defaultSaveExt, loadVaultDirectory, persistVaultPatch, scheduleVaultIndexRefresh, setVaultIndex, vaultIndexStatus, vaultRoot, vaultWorkspace.recentFiles]);
@@ -1948,14 +2092,16 @@ export default function App() {
       const diskChanged = file.modifiedAtMs !== activeNote.fileModifiedAtMs
         || file.size !== activeNote.fileSize
         || normalizedDiskContent !== (activeNote.savedMarkdown ?? activeNote.markdown);
-      if (!diskChanged) return;
+      if (!diskChanged) {
+        externalConflictKeyRef.current = null;
+        setExternalFileConflict((current) => current?.noteId === activeNote.id ? null : current);
+        return;
+      }
 
       const conflictKey = `${file.path}:${file.modifiedAtMs ?? "unknown"}:${file.size}`;
       if (noteDirtyForMarkdown(activeNote, activeNote.markdown)) {
         if (externalConflictKeyRef.current !== conflictKey) {
-          externalConflictKeyRef.current = conflictKey;
-          setSaveError(t.status.externalFileConflict);
-          setSaveStatus("error");
+          await presentExternalFileConflict(activeNote, { diskFile: file });
           setToastMessage(t.status.externalFileConflict);
         }
         return;
@@ -1982,6 +2128,7 @@ export default function App() {
       )));
 
       externalConflictKeyRef.current = null;
+      setExternalFileConflict((current) => current?.noteId === activeNote.id ? null : current);
       setSaveError(null);
       setSaveStatus("idle");
       setToastMessage(t.status.externalFileReloaded);
@@ -1993,12 +2140,20 @@ export default function App() {
       }
     } catch (error) {
       console.warn("Failed to check active file on disk", error);
+      if (noteDirtyForMarkdown(activeNote, activeNote.markdown) && activeNote.filePath) {
+        const conflictKey = `${activeNote.filePath}:unreadable`;
+        if (externalConflictKeyRef.current !== conflictKey) {
+          await presentExternalFileConflict(activeNote, { diskFile: null, diskError: error });
+          setToastMessage(t.status.externalFileConflict);
+        }
+      }
     }
   }, [
     activeNote,
     demoVaultMode,
     loadVaultDirectory,
     refreshVaultIndex,
+    presentExternalFileConflict,
     selectedVaultDir,
     setSaveError,
     setSaveStatus,
@@ -2049,11 +2204,102 @@ export default function App() {
       }
     } catch (error) {
       console.error("Failed to save file", error);
+      if (activeNote.filePath && isFileConflictError(error)) {
+        await presentExternalFileConflict(activeNote);
+        setToastMessage(t.status.externalFileConflict);
+        return false;
+      }
       setSaveError(t.errors.saveFailed);
       setSaveStatus("error");
       return false;
     }
-  }, [activeNote, handleSaveAs, saveNoteToPath, setSaveError, setSaveStatus, t.errors.saveFailed]);
+  }, [activeNote, handleSaveAs, presentExternalFileConflict, saveNoteToPath, setSaveError, setSaveStatus, t.errors.saveFailed, t.status.externalFileConflict]);
+
+  const handleExternalConflictRetry = useCallback(async () => {
+    const conflict = externalFileConflict;
+    if (!conflict) return;
+    setExternalConflictBusy(true);
+    setExternalConflictActionError(null);
+    try {
+      const diskFile = await readMarkdownFile(conflict.filePath);
+      const key = `${diskFile.path}:${diskFile.modifiedAtMs ?? "unknown"}:${diskFile.size}`;
+      externalConflictKeyRef.current = key;
+      setExternalFileConflict({ ...conflict, key, diskFile, diskError: null });
+    } catch (error) {
+      setExternalFileConflict({ ...conflict, diskFile: null, diskError: readableError(error) });
+    } finally {
+      setExternalConflictBusy(false);
+    }
+  }, [externalFileConflict]);
+
+  const handleExternalConflictOverwrite = useCallback(async () => {
+    const conflict = externalFileConflict;
+    const note = activeNoteRef.current;
+    if (!conflict || !note || note.id !== conflict.noteId || !note.filePath) return;
+    setExternalConflictBusy(true);
+    setExternalConflictActionError(null);
+    try {
+      await saveNoteToPath(note, note.filePath, conflict.diskFile
+        ? {
+            expectedDisk: {
+              modifiedAtMs: conflict.diskFile.modifiedAtMs,
+              size: conflict.diskFile.size,
+            },
+          }
+        : { forceOverwrite: true });
+      setToastMessage(t.status.saved);
+    } catch (error) {
+      console.error("Failed to overwrite conflicted file", error);
+      setExternalConflictActionError(readableError(error));
+      if (isFileConflictError(error)) {
+        try {
+          const diskFile = await readMarkdownFile(conflict.filePath);
+          const key = `${diskFile.path}:${diskFile.modifiedAtMs ?? "unknown"}:${diskFile.size}`;
+          externalConflictKeyRef.current = key;
+          setExternalFileConflict({ ...conflict, key, diskFile, diskError: null });
+        } catch (refreshError) {
+          setExternalFileConflict({
+            ...conflict,
+            diskFile: null,
+            diskError: readableError(refreshError),
+          });
+        }
+      }
+    } finally {
+      setExternalConflictBusy(false);
+    }
+  }, [externalFileConflict, saveNoteToPath, t.status.saved]);
+
+  const handleExternalConflictSaveAs = useCallback(async () => {
+    if (!externalFileConflict) return;
+    setExternalConflictBusy(true);
+    setExternalConflictActionError(null);
+    try {
+      const saved = await handleSaveAs();
+      if (saved) {
+        externalConflictKeyRef.current = null;
+        setExternalFileConflict(null);
+      }
+    } finally {
+      setExternalConflictBusy(false);
+    }
+  }, [externalFileConflict, handleSaveAs]);
+
+  const handleExternalConflictRevert = useCallback(async () => {
+    const conflict = externalFileConflict;
+    if (!conflict?.diskFile) return;
+    setExternalConflictBusy(true);
+    setExternalConflictActionError(null);
+    try {
+      applyOpenedFile(conflict.diskFile);
+      externalConflictKeyRef.current = null;
+      setExternalFileConflict(null);
+      await clearWorkingCopyNow();
+      setToastMessage(t.status.externalFileReloaded);
+    } finally {
+      setExternalConflictBusy(false);
+    }
+  }, [applyOpenedFile, clearWorkingCopyNow, externalFileConflict, t.status.externalFileReloaded]);
 
   useEffect(() => {
     saveActiveNoteRef.current = handleSave;
@@ -2106,7 +2352,10 @@ export default function App() {
     backgroundSaveQueuedRef.current = false;
 
     const saveActiveNote = saveActiveNoteRef.current;
-    return saveActiveNote ? saveActiveNote({ trustDirtyFlag: false }) : false;
+    if (!saveActiveNote) return false;
+    const saved = await saveActiveNote({ trustDirtyFlag: false });
+    if (saved) await clearWorkingCopyRef.current?.();
+    return saved;
   }, []);
 
   useEffect(() => () => {
@@ -2420,6 +2669,40 @@ export default function App() {
       }
     }
 
+    const preparedRewrites: PreparedTextFileRewrite[] = [];
+    let updatedLinkCount = 0;
+    if (shouldUpdateLinks && linkRewritePlan && indexBeforeRename) {
+      try {
+        for (const source of linkRewritePlan.sources) {
+          const file = await readMarkdownFile(source.sourcePath);
+          const renamedSource = normalizeFilePath(source.sourcePath) === oldEntryPath;
+          const sourceRelativePath = renamedSource ? linkRewritePlan.newRelativePath : source.sourceRelativePath;
+          const rewrite = rewriteVaultLinksInMarkdown(
+            indexBeforeRename,
+            sourceRelativePath,
+            file.content,
+            linkRewritePlan.oldPath,
+            linkRewritePlan.newRelativePath,
+          );
+          if (!rewrite.replacements.length || rewrite.content === file.content) continue;
+          preparedRewrites.push({
+            path: source.sourcePath,
+            before: file.content,
+            after: rewrite.content,
+            expectedModifiedAtMs: file.modifiedAtMs,
+            expectedSize: file.size,
+            replacementCount: rewrite.replacements.length,
+          });
+          updatedLinkCount += rewrite.replacements.length;
+        }
+      } catch (error) {
+        console.error("Failed to prepare renamed-note link updates", error);
+        setVaultError(t.errors.linkUpdateFailed);
+        setToastMessage(`${t.errors.linkUpdateFailed}: ${readableError(error)}`);
+        return;
+      }
+    }
+
     let nextPath: string;
     try {
       nextPath = await renameVaultEntry(vaultRoot, entry.relativePath, nextName);
@@ -2429,33 +2712,67 @@ export default function App() {
       return;
     }
 
-    let updatedLinkCount = 0;
-    let linkUpdateError: unknown = null;
     const updatedFiles: Awaited<ReturnType<typeof readMarkdownFile>>[] = [];
 
-    if (shouldUpdateLinks && linkRewritePlan && indexBeforeRename) {
+    if (preparedRewrites.length) {
       try {
-        for (const source of linkRewritePlan.sources) {
-          const renamedSource = normalizeFilePath(source.sourcePath) === oldEntryPath;
-          const sourcePath = renamedSource ? nextPath : source.sourcePath;
-          const sourceRelativePath = renamedSource ? linkRewritePlan.newRelativePath : source.sourceRelativePath;
-          const file = await readMarkdownFile(sourcePath);
-          const rewrite = rewriteVaultLinksInMarkdown(
-            indexBeforeRename,
-            sourceRelativePath,
-            file.content,
-            linkRewritePlan.oldPath,
-            linkRewritePlan.newRelativePath,
-          );
-          if (!rewrite.replacements.length || rewrite.content === file.content) continue;
-
-          const updatedFile = await writeMarkdownFile(sourcePath, rewrite.content, file.modifiedAtMs, file.size);
-          updatedFiles.push(updatedFile);
-          updatedLinkCount += rewrite.replacements.length;
-        }
+        const operations = preparedRewrites.map((operation) => ({
+          ...operation,
+          path: normalizeFilePath(operation.path) === oldEntryPath ? nextPath : operation.path,
+        }));
+        updatedFiles.push(...await applyTextFileRewriteTransaction(
+          operations,
+          (path, content, expectedModifiedAtMs, expectedSize) => (
+            writeMarkdownFile(path, content, expectedModifiedAtMs, expectedSize)
+          ),
+        ));
       } catch (error) {
         console.error("Failed to update renamed note links", error);
-        linkUpdateError = error;
+        let renameRollbackError: unknown = null;
+        try {
+          await renameVaultEntry(vaultRoot, nextRelativePath, entry.name);
+        } catch (rollbackError) {
+          console.error("Failed to roll the renamed entry back", rollbackError);
+          renameRollbackError = rollbackError;
+        }
+
+        const rewriteRollbackFailures = error instanceof FileRewriteTransactionError
+          ? error.rollbackFailures
+          : [];
+        const rollbackIncomplete = Boolean(renameRollbackError) || rewriteRollbackFailures.length > 0;
+        try {
+          deleteVaultIndexOverrides(vaultIndexFileOverridesRef.current, vaultRoot, entry.path);
+          deleteVaultIndexOverrides(vaultIndexFileOverridesRef.current, vaultRoot, nextPath);
+          vaultTagSearchCacheRef.current.clear();
+          vaultTagSearchPendingRef.current.clear();
+          await loadVaultDirectory(parentVaultDir(entry.relativePath));
+          await refreshVaultIndex(vaultRoot);
+        } catch (refreshError) {
+          console.error("Failed to refresh Vault after link-update rollback", refreshError);
+        }
+
+        if (rollbackIncomplete && activeNote.filePath) {
+          const activeWasRenamedEntry = normalizeFilePath(activeNote.filePath) === oldEntryPath;
+          const activePath = activeWasRenamedEntry && renameRollbackError ? nextPath : activeNote.filePath;
+          const activeWasAffected = activeWasRenamedEntry || preparedRewrites.some((operation) => (
+            normalizeFilePath(operation.path) === normalizeFilePath(activeNote.filePath ?? "")
+          ));
+          if (activeWasAffected) {
+            try {
+              await openMarkdownFile(activePath, { skipUnsavedCheck: true });
+            } catch (reloadError) {
+              console.error("Failed to reload an incompletely rolled-back active note", reloadError);
+            }
+          }
+        }
+
+        const rootCause = error instanceof FileRewriteTransactionError ? error.causeError : error;
+        const message = rollbackIncomplete
+          ? t.errors.linkUpdateRollbackFailed
+          : t.errors.linkUpdateRolledBack;
+        setVaultError(message);
+        setToastMessage(`${message}: ${readableError(rootCause)}`);
+        return;
       }
     }
 
@@ -2489,12 +2806,6 @@ export default function App() {
       return;
     }
 
-    if (linkUpdateError) {
-      setVaultError(t.errors.linkUpdateFailed);
-      setToastMessage(`${t.errors.linkUpdateFailed}: ${readableError(linkUpdateError)}`);
-      return;
-    }
-
     setVaultError(null);
     if (updatedLinkCount > 0) {
       setToastMessage(t.status.linksUpdated(updatedLinkCount));
@@ -2510,6 +2821,8 @@ export default function App() {
     showInputDialog,
     showMessageDialog,
     t.errors.linkUpdateFailed,
+    t.errors.linkUpdateRollbackFailed,
+    t.errors.linkUpdateRolledBack,
     t.errors.renameFailed,
     t.errors.saveBeforeLinkUpdate,
     t.errors.saveBeforeRename,
@@ -2561,7 +2874,7 @@ export default function App() {
 
   const nativeTextControlForEditCommand = useCallback(() => {
     const activeControl = nativeTextControlFromTarget(document.activeElement);
-    if (canUseNativeTextControl(activeControl) && !isEditorTextControlTarget(activeControl)) return activeControl;
+    if (canUseNativeTextControl(activeControl) && !isEditorTarget(activeControl)) return activeControl;
     if (openMenuId || contextMenu) {
       const lastControl = lastFocusedNativeTextControlRef.current;
       if (canUseNativeTextControl(lastControl)) return lastControl;
@@ -2792,6 +3105,7 @@ export default function App() {
     "view.toggleSidebar": { id: "view.toggleSidebar", label: t.commandLabels["view.toggleSidebar"], enabled: true, run: () => setSidebarVisible((visible) => !visible) },
     "view.toggleRightPanel": { id: "view.toggleRightPanel", label: t.commandLabels["view.toggleRightPanel"], enabled: true, run: () => setRightPanelVisible((visible) => !visible) },
     "theme.mint": { id: "theme.mint", label: t.commandLabels["theme.mint"], enabled: theme !== "mint", run: () => setTheme("mint") },
+    "theme.v6": { id: "theme.v6", label: t.commandLabels["theme.v6"], enabled: theme !== "v6", run: () => setTheme("v6") },
     "theme.moss": { id: "theme.moss", label: t.commandLabels["theme.moss"], enabled: theme !== "moss", run: () => setTheme("moss") },
     "theme.eye": { id: "theme.eye", label: t.commandLabels["theme.eye"], enabled: theme !== "eye", run: () => setTheme("eye") },
     "theme.v5": { id: "theme.v5", label: t.commandLabels["theme.v5"], enabled: theme !== "v5", run: () => setTheme("v5") },
@@ -2908,11 +3222,148 @@ export default function App() {
   }, [activeNote.filePath, setOpenMenuId]);
 
   useEffect(() => {
+    if (checkedWorkingCopyRef.current) return;
+    checkedWorkingCopyRef.current = true;
+
+    if (!isTauriRuntime()) {
+      setWorkingCopyChecked(true);
+      return;
+    }
+
+    let disposed = false;
+    void (async () => {
+      try {
+        const rawSnapshot = await readWorkingCopy();
+        const snapshot = parseWorkingCopySnapshot(rawSnapshot);
+        if (rawSnapshot && !snapshot) {
+          throw new Error("Working-copy payload failed validation.");
+        }
+        if (!snapshot) return;
+
+        let diskFile: MarkdownFileResponse | null = null;
+        if (snapshot.filePath) {
+          try {
+            diskFile = await readMarkdownFile(snapshot.filePath);
+          } catch (error) {
+            console.warn("Recovered file is not currently readable from disk", error);
+          }
+        }
+        const recoveredNote = restoreWorkingCopyNote(snapshot, diskFile);
+        if (!recoveredNote.dirty) {
+          await clearWorkingCopyNow();
+          return;
+        }
+
+        const capturedAt = new Date(snapshot.capturedAtMs).toLocaleString(language);
+        const choice = await showChoiceDialog(t.prompts.workingCopyRecoveryTitle, [
+          {
+            value: "recover",
+            label: t.prompts.recoverWorkingCopyAction,
+            description: t.prompts.recoverWorkingCopyHint,
+          },
+          {
+            value: "discard",
+            label: t.prompts.discardWorkingCopyAction,
+            description: t.prompts.discardWorkingCopyHint,
+          },
+        ], t.prompts.workingCopyRecoveryMessage(snapshot.fileName || snapshot.title, capturedAt));
+        if (disposed) return;
+
+        if (choice === "discard") {
+          await clearWorkingCopyNow();
+          return;
+        }
+
+        restoredVaultRef.current = true;
+        restoredStandaloneFileRef.current = true;
+        let restoredVault = false;
+        if (snapshot.vaultRoot && !vaultRecoveryBlocked) {
+          try {
+            await activateVault(snapshot.vaultRoot);
+            restoredVault = true;
+          } catch (error) {
+            console.warn("Failed to restore the working-copy Vault context", error);
+          }
+        }
+
+        if (!restoredVault) {
+          vaultIndexRefreshIdRef.current += 1;
+          vaultIndexFileOverridesRef.current.clear();
+          vaultTagSearchCacheRef.current.clear();
+          vaultTagSearchPendingRef.current.clear();
+          setVaultRoot(null);
+          setVaultTree(null);
+          setVaultError(null);
+          setVaultIndex(null);
+          setVaultIndexStatus("idle");
+          setVaultIndexError(null);
+          setVaultRecoveryBlocked(false);
+          setSelectedVaultDir("");
+          setExpandedDirs(new Set([""]));
+          setDemoVaultMode(false);
+          setCenterGraphOpen(false);
+          setCenterView("markdown");
+        }
+
+        setNotes([recoveredNote]);
+        setActiveNoteId(recoveredNote.id);
+        setSaveError(null);
+        setSaveStatus("idle");
+        setToastMessage(t.status.workingCopyRecovered);
+      } catch (error) {
+        console.error("Failed to load working-copy recovery data", error);
+        workingCopyRecoveryBlockedRef.current = true;
+        if (!disposed) {
+          setSaveError(t.errors.workingCopyLoadFailed);
+          setSaveStatus("error");
+          setToastMessage(t.errors.workingCopyLoadFailed);
+        }
+      } finally {
+        if (!disposed) setWorkingCopyChecked(true);
+      }
+    })();
+
+    return () => {
+      disposed = true;
+    };
+  }, [
+    activateVault,
+    clearWorkingCopyNow,
+    language,
+    setExpandedDirs,
+    setSaveError,
+    setSaveStatus,
+    setSelectedVaultDir,
+    setVaultError,
+    setVaultIndex,
+    setVaultIndexError,
+    setVaultIndexStatus,
+    setVaultRecoveryBlocked,
+    setVaultRoot,
+    setVaultTree,
+    showChoiceDialog,
+    t.errors.workingCopyLoadFailed,
+    t.prompts.discardWorkingCopyAction,
+    t.prompts.discardWorkingCopyHint,
+    t.prompts.recoverWorkingCopyAction,
+    t.prompts.recoverWorkingCopyHint,
+    t.prompts.workingCopyRecoveryMessage,
+    t.prompts.workingCopyRecoveryTitle,
+    t.status.workingCopyRecovered,
+    vaultRecoveryBlocked,
+  ]);
+
+  useEffect(() => {
+    if (!workingCopyChecked) return;
     if (checkedInitialOpenFileRef.current) return;
     checkedInitialOpenFileRef.current = true;
 
-    const tauriWindow = window as Window & { __TAURI_INTERNALS__?: unknown };
-    if (!tauriWindow.__TAURI_INTERNALS__) {
+    if (restoredStandaloneFileRef.current) {
+      setInitialOpenFileChecked(true);
+      return;
+    }
+
+    if (!isTauriRuntime()) {
       setInitialOpenFileChecked(true);
       return;
     }
@@ -2972,6 +3423,7 @@ export default function App() {
     setVaultRoot,
     setVaultTree,
     t.errors.openFileFailed,
+    workingCopyChecked,
   ]);
 
 
@@ -3375,7 +3827,7 @@ export default function App() {
       if (!key) return;
 
       const formTarget = isFormTarget(event.target);
-      const editorTextControlTarget = isEditorTextControlTarget(event.target);
+      const editorTextControlTarget = isEditorTarget(event.target);
       const shortcut = shortcuts.find((item) => item.enabled && item.currentKeys.includes(key));
       const isDefaultFindKey = key === "Ctrl+F" || key === "Meta+F";
       const isFindCommand = shortcut?.commandId === "edit.find" || (isDefaultFindKey && !shortcut);
@@ -4317,7 +4769,6 @@ export default function App() {
           onViewModeChange={setDocumentViewMode}
           onMarkdownChange={handleMarkdownChange}
           onOpenLink={handleEditorLinkOpen}
-          wikiLinkSuggestions={wikiLinkSuggestions}
           onCreateWikiLink={handleCreateWikiLinkTarget}
           onImportImages={importImagesForEditor}
           imagePreviewMap={imagePreviewMap}
@@ -4434,6 +4885,42 @@ export default function App() {
         onInputChange={setAppDialogInput}
         onClose={closeAppDialog}
       />
+
+      {externalFileConflict ? (
+        <ExternalFileConflictDialog
+          conflictKey={externalFileConflict.key}
+          filePath={externalFileConflict.filePath}
+          localContent={notes.find((note) => note.id === externalFileConflict.noteId)?.markdown ?? activeNote.markdown}
+          diskContent={externalFileConflict.diskFile?.content ?? null}
+          diskError={externalFileConflict.diskError}
+          busy={externalConflictBusy}
+          actionError={externalConflictActionError}
+          labels={{
+            title: t.prompts.externalConflictTitle,
+            message: t.prompts.externalConflictMessage,
+            missing: t.prompts.externalConflictMissing,
+            compare: t.prompts.compareAction,
+            hideCompare: t.prompts.hideCompareAction,
+            overwrite: t.prompts.overwriteAction,
+            overwriteHint: t.prompts.overwriteHint,
+            saveAs: t.commandLabels["file.saveAs"],
+            revert: t.prompts.revertAction,
+            revertHint: t.prompts.revertHint,
+            retry: t.prompts.retryDiskAction,
+            cancel: t.dialog.cancel,
+            localVersion: t.prompts.localVersionLabel,
+            diskVersion: t.prompts.diskVersionLabel,
+          }}
+          onOverwrite={() => void handleExternalConflictOverwrite()}
+          onSaveAs={() => void handleExternalConflictSaveAs()}
+          onRevert={() => void handleExternalConflictRevert()}
+          onRetry={() => void handleExternalConflictRetry()}
+          onCancel={() => {
+            setExternalConflictActionError(null);
+            setExternalFileConflict(null);
+          }}
+        />
+      ) : null}
 
       <SettingsDialog
         open={settingsOpen}

@@ -21,6 +21,22 @@ pub struct SavedMarkdownFile {
     pub size: u64,
 }
 
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkingCopySnapshot {
+    pub version: u8,
+    pub captured_at_ms: u64,
+    pub title: String,
+    pub markdown: String,
+    pub vault_root: Option<String>,
+    pub file_path: Option<String>,
+    pub file_name: Option<String>,
+    pub file_ext: Option<String>,
+    pub file_modified_at_ms: Option<u64>,
+    pub file_size: Option<u64>,
+    pub line_ending: String,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportedAsset {

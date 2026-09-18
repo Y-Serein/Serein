@@ -13,6 +13,7 @@ use crate::{
 };
 
 const MAX_IMAGE_ASSET_BYTES: usize = 25 * 1024 * 1024;
+const FILE_CONFLICT_ERROR_PREFIX: &str = "SEREIN_FILE_CONFLICT:";
 
 pub fn read_markdown_file(path: String) -> Result<MarkdownFile, String> {
     ensure_supported_text_path(&path)?;
@@ -49,6 +50,7 @@ pub fn write_markdown_file(
     content: String,
     expected_modified_at_ms: Option<u64>,
     expected_size: Option<u64>,
+    force_overwrite: bool,
     backup_root: PathBuf,
 ) -> Result<SavedMarkdownFile, String> {
     ensure_supported_text_path(&path)?;
@@ -62,14 +64,26 @@ pub fn write_markdown_file(
             return Err("Target path exists but is not a regular file. Choose another save location.".to_string());
         }
 
-        if let (Some(expected_modified_at_ms), Some(expected_size)) = (expected_modified_at_ms, expected_size) {
+        if !force_overwrite {
             let current_modified_at_ms = metadata_modified_time_ms(&metadata)?;
-            if current_modified_at_ms != Some(expected_modified_at_ms) || metadata.len() != expected_size {
-                return Err("The file changed on disk after it was opened. Serein stopped the save to avoid overwriting external edits. Reopen the file, compare changes, or use Save As.".to_string());
+            let modified_changed = expected_modified_at_ms
+                .map(|expected| current_modified_at_ms != Some(expected))
+                .unwrap_or(false);
+            let size_changed = expected_size
+                .map(|expected| metadata.len() != expected)
+                .unwrap_or(false);
+            if modified_changed || size_changed {
+                return Err(format!(
+                    "{FILE_CONFLICT_ERROR_PREFIX} The file changed on disk after it was opened. Serein stopped the save to avoid overwriting external edits."
+                ));
             }
         }
 
         backup_existing_file(file_path, &backup_root)?;
+    } else if !force_overwrite && (expected_modified_at_ms.is_some() || expected_size.is_some()) {
+        return Err(format!(
+            "{FILE_CONFLICT_ERROR_PREFIX} The file was removed or moved after it was opened. Serein stopped the save to avoid recreating it silently."
+        ));
     }
 
     atomic_write(file_path, content.as_bytes())?;
@@ -442,6 +456,57 @@ mod tests {
         assert!(result.is_err());
         assert!(result.err().unwrap().contains("too large"));
         let _ = fs::remove_dir_all(directory);
+    }
+
+    #[test]
+    fn write_markdown_file_stops_on_changed_or_missing_expected_target() {
+        let directory = temp_dir("write-conflict");
+        let backups = temp_dir("write-conflict-backups");
+        fs::create_dir_all(&directory).expect("create temp directory");
+        let path = directory.join("note.md");
+        fs::write(&path, "before").expect("write original file");
+        let metadata = fs::metadata(&path).expect("original metadata");
+        let expected_modified_at_ms = metadata_modified_time_ms(&metadata).expect("modified time");
+        let expected_size = metadata.len();
+        fs::write(&path, "external change").expect("write external change");
+
+        let changed = write_markdown_file(
+            path.to_string_lossy().to_string(),
+            "local change".to_string(),
+            expected_modified_at_ms,
+            Some(expected_size),
+            false,
+            backups.clone(),
+        );
+        assert!(changed.is_err());
+        assert!(changed.err().unwrap().starts_with(FILE_CONFLICT_ERROR_PREFIX));
+        assert_eq!(fs::read_to_string(&path).expect("read external content"), "external change");
+
+        fs::remove_file(&path).expect("remove target");
+        let missing = write_markdown_file(
+            path.to_string_lossy().to_string(),
+            "local change".to_string(),
+            expected_modified_at_ms,
+            Some(expected_size),
+            false,
+            backups.clone(),
+        );
+        assert!(missing.is_err());
+        assert!(!path.exists());
+
+        write_markdown_file(
+            path.to_string_lossy().to_string(),
+            "explicit recreate".to_string(),
+            None,
+            None,
+            true,
+            backups.clone(),
+        )
+        .expect("explicit overwrite recreates a missing target");
+        assert_eq!(fs::read_to_string(&path).expect("read recreated file"), "explicit recreate");
+
+        let _ = fs::remove_dir_all(directory);
+        let _ = fs::remove_dir_all(backups);
     }
 
     fn temp_dir(label: &str) -> PathBuf {

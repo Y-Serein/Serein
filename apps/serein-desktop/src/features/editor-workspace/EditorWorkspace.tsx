@@ -30,7 +30,6 @@ export function EditorWorkspace({
   onViewModeChange,
   onMarkdownChange,
   onOpenLink,
-  wikiLinkSuggestions,
   onCreateWikiLink,
   onImportImages,
   imagePreviewMap,
@@ -55,7 +54,6 @@ export function EditorWorkspace({
             command={command}
             onMarkdownChange={onMarkdownChange}
             onOpenLink={onOpenLink}
-            wikiLinkSuggestions={wikiLinkSuggestions}
             onCreateWikiLink={onCreateWikiLink}
             onImportImages={onImportImages}
             imagePreviewMap={imagePreviewMap}

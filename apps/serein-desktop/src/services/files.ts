@@ -2,6 +2,7 @@ export {
   configureGlobalQuickNoteShortcut,
   createVaultEntry,
   configureGlobalRevealShortcut,
+  clearWorkingCopy,
   deleteVaultEntry,
   importEditorAsset,
   importEditorAssetFromPath,
@@ -10,6 +11,7 @@ export {
   openQuickNoteWindow,
   openExternalTarget,
   readInitialOpenFile,
+  readWorkingCopy,
   readLocalAssetDataUrl,
   readMarkdownFile,
   readVaultDirectory,
@@ -19,6 +21,7 @@ export {
   revealWindow,
   writeExportFile,
   writeMarkdownFile,
+  writeWorkingCopy,
   writeVaultWorkspaceState,
 } from "../fs/tauriFs";
 

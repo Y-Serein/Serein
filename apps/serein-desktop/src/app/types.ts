@@ -75,6 +75,20 @@ export type MarkdownFileResponse = {
 
 export type SavedMarkdownFileResponse = Omit<MarkdownFileResponse, "content">;
 
+export type WorkingCopySnapshot = {
+  version: 1;
+  capturedAtMs: number;
+  title: string;
+  markdown: string;
+  vaultRoot: string | null;
+  filePath: string | null;
+  fileName: string | null;
+  fileExt: string | null;
+  fileModifiedAtMs: number | null;
+  fileSize: number | null;
+  lineEnding: "lf" | "crlf";
+};
+
 export type ImportedAssetResponse = {
   path: string;
   relativeMarkdownPath: string;

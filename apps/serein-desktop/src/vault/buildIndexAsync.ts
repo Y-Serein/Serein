@@ -37,7 +37,7 @@ export function buildVaultIndexAsync(root: string, response: VaultIndexResponse)
   const resolvedWorker = activeWorker;
   worker = resolvedWorker;
 
-  return new Promise<VaultIndex>((resolve, reject) => {
+  return new Promise<VaultIndex>((resolve) => {
     const id = nextRequestId;
     nextRequestId += 1;
 

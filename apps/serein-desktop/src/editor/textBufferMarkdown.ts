@@ -53,6 +53,16 @@ export type TextBufferMarkdownAnalysisOptions = {
   pendingFenceLines?: ReadonlySet<number>;
 };
 
+export function textBufferRichListMarker(line: Pick<
+  TextBufferLine,
+  "listKind" | "listMarker" | "richListDepth" | "richListKind" | "richListMarker" | "richListContinuation"
+>) {
+  if (!line.richListDepth || line.richListContinuation) return "";
+  return line.richListMarker
+    ?? line.listMarker
+    ?? (line.richListKind === "ordered" || line.listKind === "ordered" ? "1." : "-");
+}
+
 export type TextBufferSyntaxTree = {
   cursor: () => TextBufferSyntaxCursor;
 };
@@ -276,8 +286,8 @@ function annotateRichContainerLines(lines: TextBufferLine[]) {
     if (!line.richQuoteDepth) return;
     const previousLine = lines[index - 1];
     const nextLine = lines[index + 1];
-    line.richQuoteStart = !previousLine || previousLine.richQuoteDepth !== line.richQuoteDepth;
-    line.richQuoteEnd = !nextLine || nextLine.richQuoteDepth !== line.richQuoteDepth;
+    line.richQuoteStart = !previousLine?.richQuoteDepth;
+    line.richQuoteEnd = !nextLine?.richQuoteDepth;
   });
 }
 

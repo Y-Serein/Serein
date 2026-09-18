@@ -20,12 +20,14 @@
     "src/editor/markdownHistory.ts",
     "src/editor/textBufferMarkdown.ts",
     "src/editor/textBufferTransactions.ts",
+    "src/recovery/workingCopy.ts",
     "src/explorer/tree.ts",
     "src/features/mindmap/layout.ts",
     "src/features/mindmap/model.ts",
     "src/shared/markdown.ts",
     "src/shared/mermaid.ts",
     "src/vault/index.ts",
+    "src/vault/rewriteTransaction.ts",
     "src/vault/workspace.ts"
   ]
 }

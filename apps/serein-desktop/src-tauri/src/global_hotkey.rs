@@ -96,7 +96,7 @@ fn quick_note_initial_surface_slot() -> &'static Mutex<Option<QuickNoteInitialSu
 
 fn set_quick_note_initial_surface(surface: Option<QuickNoteInitialSurface>) {
     if let Ok(mut slot) = quick_note_initial_surface_slot().lock() {
-        *slot = surface.filter(|value| is_reasonable_quick_note_surface(value));
+        *slot = surface.filter(is_reasonable_quick_note_surface);
     }
 }
 

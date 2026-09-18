@@ -28,6 +28,10 @@ const INDEX_TOTAL_CONTENT_LIMIT: u64 = 32 * 1024 * 1024;
 const TAG_SEARCH_SCAN_FILE_LIMIT: usize = 50_000;
 const TAG_SEARCH_FRONTMATTER_BYTES: u64 = 64 * 1024;
 
+fn sort_vault_index_files(files: &mut [VaultIndexFile]) {
+    files.sort_by_cached_key(|file| file.relative_path.to_lowercase());
+}
+
 pub fn init_vault(root: String, app_data_root: PathBuf) -> Result<VaultInitResponse, String> {
     let root_path = fs::canonicalize(&root)
         .map_err(|error| format!("Failed to resolve vault root: {error}"))?;
@@ -196,7 +200,7 @@ pub fn read_vault_index_files(root: String) -> Result<VaultIndexResponse, String
         },
     )?;
 
-    files.sort_by(|left, right| left.relative_path.to_lowercase().cmp(&right.relative_path.to_lowercase()));
+    sort_vault_index_files(&mut files);
 
     Ok(VaultIndexResponse {
         files,
@@ -247,7 +251,7 @@ pub fn search_vault_tag_files(
         &mut scanned_files,
     )?;
 
-    files.sort_by(|left, right| left.relative_path.to_lowercase().cmp(&right.relative_path.to_lowercase()));
+    sort_vault_index_files(&mut files);
 
     Ok(VaultIndexResponse {
         files,

@@ -2,7 +2,6 @@ import { lazy, Suspense } from "react";
 import type { EditorCommandSignal, Note } from "../../domain/model";
 import type { EditorMode, ThemeStyle } from "../../app/types";
 import type { AppLanguage, appText } from "../../app/i18n";
-import type { WikiLinkSuggestion } from "../../components/editorTypes";
 import type { MarkdownTextBufferEditorApi } from "../../components/MarkdownTextBufferEditor";
 
 const MarkdownTextBufferEditor = lazy(() => import("../../components/MarkdownTextBufferEditor").then((module) => ({
@@ -19,7 +18,6 @@ export type EditorHostProps = {
   command: EditorCommandSignal | null;
   onMarkdownChange: (markdown: string) => void;
   onOpenLink: (href: string) => boolean;
-  wikiLinkSuggestions: WikiLinkSuggestion[];
   onCreateWikiLink: (target: string) => Promise<string | null>;
   onImportImages: (files: File[]) => Promise<Array<{ src: string; alt: string }>>;
   imagePreviewMap: Record<string, string>;
@@ -41,7 +39,6 @@ export function EditorHost(props: EditorHostProps) {
         command={props.command}
         onChange={props.onMarkdownChange}
         onOpenLink={props.onOpenLink}
-        wikiLinkSuggestions={props.wikiLinkSuggestions}
         onCreateWikiLink={props.onCreateWikiLink}
         onImportImages={props.onImportImages}
         imagePreviewMap={props.imagePreviewMap}

@@ -37,6 +37,11 @@ pub fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let write_result = write_temp_file(&temp_path, bytes)
         .and_then(|_| replace_with_temp(&temp_path, path));
 
+    if write_result.is_err() && fs::read(path).ok().as_deref() == Some(bytes) {
+        let _ = fs::remove_file(&temp_path);
+        return Ok(());
+    }
+
     if write_result.is_err() {
         let _ = fs::remove_file(&temp_path);
     }
@@ -108,12 +113,43 @@ fn write_temp_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
 
 #[cfg(target_os = "windows")]
 fn replace_with_temp(temp_path: &Path, target_path: &Path) -> Result<(), String> {
-    if target_path.exists() {
-        fs::remove_file(target_path)
-            .map_err(|error| format!("Failed to replace existing file after backup: {error}"))?;
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::ReplaceFileW;
+
+    if !target_path.exists() {
+        return fs::rename(temp_path, target_path)
+            .map_err(|error| format!("Failed to move temporary file into place: {error}"));
     }
-    fs::rename(temp_path, target_path)
-        .map_err(|error| format!("Failed to move temporary file into place: {error}"))
+
+    let replaced = target_path
+        .as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect::<Vec<_>>();
+    let replacement = temp_path
+        .as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect::<Vec<_>>();
+    let replaced_ok = unsafe {
+        ReplaceFileW(
+            replaced.as_ptr(),
+            replacement.as_ptr(),
+            std::ptr::null(),
+            0,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        )
+    };
+
+    if replaced_ok == 0 {
+        return Err(format!(
+            "Failed to replace the existing file safely: {}",
+            std::io::Error::last_os_error()
+        ));
+    }
+
+    Ok(())
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -168,6 +204,21 @@ mod tests {
 
         let _ = fs::remove_dir_all(project);
         let _ = fs::remove_dir_all(backup_root);
+    }
+
+    #[test]
+    fn atomic_write_replaces_existing_file_without_leaving_temp_files() {
+        let project = temp_dir("atomic-write");
+        fs::create_dir_all(&project).expect("create project dir");
+        let file_path = project.join("note.md");
+        fs::write(&file_path, "before").expect("write note");
+
+        atomic_write(&file_path, b"after").expect("atomic write succeeds");
+
+        assert_eq!(fs::read_to_string(&file_path).expect("read note"), "after");
+        assert_eq!(fs::read_dir(&project).expect("read project").count(), 1);
+
+        let _ = fs::remove_dir_all(project);
     }
 
     fn temp_dir(label: &str) -> PathBuf {

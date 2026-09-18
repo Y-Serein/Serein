@@ -28,6 +28,7 @@ import {
   stripTextBufferContainerPrefix,
   textBufferCodeBlockContentRange,
   textBufferCodeBlockReplacementText,
+  textBufferRichListMarker,
   textBufferSafeCutRanges,
   textBufferTableCompletionFromPipeRow,
   textBufferSmartSelectAllRange,
@@ -251,6 +252,32 @@ test("preserves each unordered list marker identity", () => {
   const listLines = lines.filter((line) => line.kind === "list");
 
   assert.deepEqual(listLines.map((line) => line.listMarker), ["-", "*", "+"]);
+  assert.deepEqual(listLines.map((line) => textBufferRichListMarker(line)), ["-", "*", "+"]);
+});
+
+test("keeps the outer quote presentation continuous across nested depths and quote blank lines", () => {
+  const markdown = [
+    "> outer",
+    "> > inner",
+    ">",
+    "> outer continues",
+    "",
+    "plain text",
+  ].join("\n");
+  const { lines } = analyze(markdown);
+
+  assert.deepEqual(lines.slice(0, 4).map((line) => ({
+    quoteDepth: line.richQuoteDepth,
+    quoteStart: line.richQuoteStart,
+    quoteEnd: line.richQuoteEnd,
+  })), [
+    { quoteDepth: 1, quoteStart: true, quoteEnd: false },
+    { quoteDepth: 2, quoteStart: false, quoteEnd: false },
+    { quoteDepth: 1, quoteStart: false, quoteEnd: false },
+    { quoteDepth: 1, quoteStart: false, quoteEnd: true },
+  ]);
+  assert.equal(lines[4].richQuoteDepth, undefined);
+  assert.equal(lines[5].richQuoteDepth, undefined);
 });
 
 test("builds continuous rich presentation metadata for quote and list continuations", () => {

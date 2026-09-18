@@ -54,8 +54,8 @@ import {
   stripTextBufferContainerPrefix,
   textBufferTableCompletionFromPipeRow,
   textBufferCodeBlockLineState,
-  textBufferCodeBlockContentRange,
   textBufferCodeBlockReplacementText,
+  textBufferRichListMarker,
   textBufferSafeCutRanges,
   textBufferSmartSelectAllRange,
   textBufferVisibleClipboardRanges,
@@ -81,7 +81,6 @@ import {
   readDesktopClipboardText,
   writeDesktopClipboardText,
 } from "../services/clipboard";
-import type { WikiLinkSuggestion } from "./editorTypes";
 import {
   extractLatexMathMacroDefinitions,
   renderMathSpans,
@@ -119,7 +118,6 @@ type MarkdownTextBufferEditorProps = {
   onCommandResult?: (result: { command: EditorCommandSignal; handled: boolean }) => void;
   onChange: (markdown: string) => void;
   onOpenLink: (href: string) => boolean;
-  wikiLinkSuggestions: WikiLinkSuggestion[];
   onCreateWikiLink: (target: string) => Promise<string | null>;
   onImportImages: (files: File[]) => Promise<Array<{ src: string; alt: string }>>;
   imagePreviewMap: Record<string, string>;
@@ -145,7 +143,7 @@ type TextBufferDecorationOptions = {
 
 const defaultTextBufferDecorationOptions: TextBufferDecorationOptions = {
   mode: "rich",
-  theme: "mint",
+  theme: "v6",
   imagePreviewMap: {},
   showImageSourceOnFocus: false,
   showFrontmatterTagRow: false,
@@ -281,7 +279,7 @@ const textBufferCodeHighlightStyle = HighlightStyle.define([
   { tag: [tags.keyword, tags.operatorKeyword, tags.modifier, tags.atom], color: "color-mix(in srgb, var(--accent-cool) 82%, #2456a8)" },
   { tag: [tags.string, tags.special(tags.string)], color: "color-mix(in srgb, #2f8f68 86%, var(--ink))" },
   { tag: [tags.number, tags.bool], color: "color-mix(in srgb, #8b5fbd 82%, var(--ink))" },
-  { tag: [tags.comment, tags.meta], color: "color-mix(in srgb, var(--muted) 84%, transparent)", fontStyle: "italic" },
+  { tag: [tags.comment, tags.meta], color: "color-mix(in srgb, var(--muted) 72%, var(--ink))", fontStyle: "normal" },
   { tag: [tags.variableName, tags.propertyName], color: "color-mix(in srgb, #9b5f2e 78%, var(--ink))" },
   { tag: [tags.typeName, tags.className, tags.namespace, tags.macroName], color: "color-mix(in srgb, #287f9f 80%, var(--ink))" },
   { tag: [tags.punctuation, tags.operator], color: "color-mix(in srgb, var(--muted) 72%, var(--ink))" },
@@ -458,10 +456,6 @@ function scanWikiLinks(text: string, lineFrom = 0): WikiLinkSource[] {
 
 function wikiLinkHref(target: string) {
   return `serein-wiki:${encodeURIComponent(target)}`;
-}
-
-function rangeInside(ranges: Array<{ from: number; to: number }>, from: number, to: number) {
-  return ranges.some((range) => from >= range.from && to <= range.to);
 }
 
 function addDelimitedInlineMarks(
@@ -2196,17 +2190,14 @@ function buildTyporaDocumentDecorations(
             ? line.richListKind ?? line.listKind ?? "bullet"
             : "",
           "data-list-marker": line.richListDepth
-            ? line.richListContinuation
-              ? ""
-              : line.richListKind === "bullet" || line.listKind === "bullet"
-                ? "•"
-                : line.richListMarker ?? line.listMarker ?? "1."
+            ? textBufferRichListMarker(line)
             : "",
           "data-quote-depth": String(line.richQuoteDepth ?? 0),
           "data-list-depth": String(line.richListDepth ?? 0),
           style: [
             `--serein-quote-depth: ${line.richQuoteDepth ?? 0}`,
             `--serein-quote-indent: ${Math.max(0, (line.richQuoteDepth ?? 0) - 1) * 22}px`,
+            `--serein-quote-rail-width: ${Math.max(3, ((line.richQuoteDepth ?? 0) - 1) * 22 + 3)}px`,
             `--serein-list-depth: ${line.richListDepth ?? 0}`,
             `--serein-list-indent: ${Math.max(0, (line.richListDepth ?? 0) - 1) * 24}px`,
           ].join("; "),
@@ -3101,7 +3092,6 @@ export function MarkdownTextBufferEditor({
   onCommandResult,
   onChange,
   onOpenLink,
-  wikiLinkSuggestions,
   onCreateWikiLink,
   onImportImages,
   imagePreviewMap,

@@ -158,7 +158,7 @@ function frontmatterTitle(lines: SourceLine[], boundary: ReturnType<typeof front
   return null;
 }
 
-function tokenizeMarkdown(markdown: string, lines: SourceLine[], boundary: ReturnType<typeof frontmatterBoundary>) {
+function tokenizeMarkdown(lines: SourceLine[], boundary: ReturnType<typeof frontmatterBoundary>) {
   const tokens: StructureToken[] = [];
   let fence: { marker: "`" | "~"; length: number } | null = null;
 
@@ -384,7 +384,7 @@ export function isMindmapStructureNode(node: MarkdownMindmapNode): node is Markd
 export function parseMarkdownMindmap(markdown: string, fallbackTitle = "Untitled"): MarkdownMindmap {
   const lines = sourceLines(markdown);
   const boundary = frontmatterBoundary(lines);
-  const tokens = tokenizeMarkdown(markdown, lines, boundary);
+  const tokens = tokenizeMarkdown(lines, boundary);
   const yamlTitle = frontmatterTitle(lines, boundary);
   const firstH1 = yamlTitle ? null : tokens.find((token) => token.kind === "heading" && token.headingLevel === 1) ?? null;
   const rootSource: MindmapRootSource = yamlTitle?.source ?? (firstH1

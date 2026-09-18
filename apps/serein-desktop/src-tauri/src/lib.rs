@@ -7,6 +7,7 @@ mod path_security;
 mod safe_fs;
 mod tray_owner;
 mod vault;
+mod working_copy;
 
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
@@ -40,8 +41,11 @@ pub fn run() {
             commands::initial_open_file,
             commands::open_quick_note_window,
             commands::read_markdown_file,
+            commands::read_working_copy,
             commands::reveal_window,
+            commands::clear_working_copy,
             commands::write_markdown_file,
+            commands::write_working_copy,
             commands::write_export_file,
             commands::import_editor_asset,
             commands::import_editor_asset_from_path,
