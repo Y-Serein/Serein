@@ -557,6 +557,55 @@ export function yamlListValueFromInput(value: string) {
   return yamlListValue(hasExplicitSeparator ? normalized.split(/[,，\n]+/) : normalized.split(/\s+/));
 }
 
+// Structured controls edit only their own source range. Rebuilding normalized
+// frontmatter on blur used to remove leading blank lines and move the cursor.
+export function yamlFrontmatterPropertyChange(
+  markdown: string,
+  key: "tags" | "aliases" | "status",
+  value: string,
+): { from: number; to: number; insert: string } | null {
+  const frontmatter = splitYamlFrontmatter(markdown);
+  if (!frontmatter) return null;
+  const property = frontmatter.properties.find((item) => item.key.toLowerCase() === key);
+  const currentValue = property?.value.trim() ?? "";
+  const nextValue = value.trim();
+  if (key === "status" ? currentValue === nextValue : (
+    JSON.stringify(splitYamlPropertyValue(currentValue)) === JSON.stringify(splitYamlPropertyValue(nextValue))
+  )) return null;
+
+  const lines = Array.from(markdown.matchAll(/([^\r\n]*)(\r\n?|\n|$)/g))
+    .filter((match) => match[0].length > 0)
+    .map((match) => ({ text: match[1], from: match.index!, to: match.index! + match[0].length, newline: match[2] }));
+  const openingIndex = countLeadingBlankLines(lines.map((line, index) => index ? line.text : line.text.replace(/^\uFEFF/, "")));
+  const closingIndex = lines.findIndex((line, index) => (
+    index > openingIndex
+    && Boolean(frontmatterFenceMarker(line.text))
+    && lines.slice(openingIndex + 1, index).map((item) => item.text).join("\n") === frontmatter.content
+  ));
+  if (closingIndex < 0) return null;
+
+  const keyPattern = new RegExp(`^([ \\t]*${escapeRegExp(key)}[ \\t]*:)[ \\t]*`, "i");
+  for (let index = openingIndex + 1; index < closingIndex; index += 1) {
+    const line = lines[index];
+    const match = line.text.match(keyPattern);
+    if (!match) continue;
+    let end = index;
+    for (let following = index + 1; following < closingIndex; following += 1) {
+      if (!lines[following].text.trim()) continue;
+      if (!/^[ \t]+-\s+/.test(lines[following].text)) break;
+      end = following;
+    }
+    return {
+      from: line.from,
+      to: lines[end].to,
+      insert: nextValue ? `${match[1]} ${nextValue}${lines[end].newline}` : "",
+    };
+  }
+  if (!nextValue) return null;
+  const newline = lines[openingIndex]?.newline || "\n";
+  return { from: lines[closingIndex].from, to: lines[closingIndex].from, insert: `${key}: ${nextValue}${newline}` };
+}
+
 export function setYamlPropertyValue(content: string, key: string, value: string) {
   const normalized = content.replace(/\r\n?/g, "\n").replace(/^\n+|\n+$/g, "");
   const lines = normalized ? normalized.split("\n") : [];
@@ -757,4 +806,12 @@ export function parentVaultDir(relativePath: string) {
   const normalized = relativePath.replace(/\\/g, "/");
   const index = normalized.lastIndexOf("/");
   return index > -1 ? normalized.slice(0, index) : "";
+}
+
+export function vaultFolderNameCandidate(name: string, index: number) {
+  return index <= 0 ? name : `${name} ${index + 1}`;
+}
+
+export function rebaseVaultRelativePath(path: string, from: string, to: string) {
+  return path === from ? to : path.startsWith(`${from}/`) ? `${to}${path.slice(from.length)}` : path;
 }

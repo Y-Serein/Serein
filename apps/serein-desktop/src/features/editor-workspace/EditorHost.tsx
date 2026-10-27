@@ -26,6 +26,7 @@ export type EditorHostProps = {
   normalizeWindowsImagePaths: boolean;
   showFrontmatterTagRow: boolean;
   onApiChange?: (api: MarkdownTextBufferEditorApi | null) => void;
+  onNotice?: (message: string) => void;
 };
 
 export function EditorHost(props: EditorHostProps) {
@@ -47,6 +48,7 @@ export function EditorHost(props: EditorHostProps) {
         normalizeWindowsImagePaths={props.normalizeWindowsImagePaths}
         showFrontmatterTagRow={props.showFrontmatterTagRow}
         onApiChange={props.onApiChange}
+        onNotice={props.onNotice}
       />
     </Suspense>
   );

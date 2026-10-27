@@ -35,7 +35,7 @@ import {
 import { resolveGlobalAppShortcuts, webviewShortcutAction } from "./command/globalShortcuts";
 import type { EditorCommandAction, Note } from "./domain/model";
 import { createDemoVault, readDemoMarkdownFile } from "./dev/demoVault";
-import { directoryFromResponse, preserveLoadedDirectoryChildren, updateVaultNode } from "./explorer/tree";
+import { directoryFromResponse, preserveLoadedDirectoryChildren, updateVaultNode, vaultEntryCreationDirectory } from "./explorer/tree";
 import { AppContextMenu } from "./features/context-menu/AppContextMenu";
 import type { AppContextMenuItem, ContextMenuIcon } from "./features/context-menu/AppContextMenu";
 import { AppDialogHost } from "./features/dialogs/AppDialogHost";
@@ -111,10 +111,12 @@ import {
   normalizeWikiLinkEscapes,
   normalizeFilePath,
   parentVaultDir,
+  rebaseVaultRelativePath,
   pathExtension,
   pathFileName,
   stripExtension,
   vaultFileNameCandidate,
+  vaultFolderNameCandidate,
 } from "./shared/markdown";
 import {
   mermaidPaletteFromElement,
@@ -841,6 +843,8 @@ export default function App() {
     shortcutEdits,
     setShortcutEdits,
   } = store;
+  const [selectedVaultEntryPath, setSelectedVaultEntryPath] = useState<string | null>(null);
+  useEffect(() => setSelectedVaultEntryPath(null), [vaultRoot]);
   const menuBarRef = useRef<HTMLElement | null>(null);
   const appDialogInputRef = useRef<HTMLInputElement | null>(null);
   const appDialogResolverRef = useRef<((value: AppDialogResult) => void) | null>(null);
@@ -2539,22 +2543,25 @@ export default function App() {
     }
   }, [activeNote, buildExportImageMap, showChoiceDialog, t, setSaveError, setSaveStatus]);
 
-  const createVaultNoteFromDefaultName = useCallback(async () => {
+  const createVaultNoteFromDefaultName = useCallback(async (directory = selectedVaultDir) => {
     if (!vaultRoot) return;
 
     const baseName = normalizeDefaultNewNoteName(defaultNewNoteName);
 
     for (let index = 0; index < 100; index += 1) {
       const fileName = vaultFileNameCandidate(baseName, defaultSaveExt, index);
-      const relativePath = joinVaultPath(selectedVaultDir, fileName);
+      const relativePath = joinVaultPath(directory, fileName);
 
       try {
         const path = await createVaultEntry(vaultRoot, relativePath, "file");
         const title = stripExtension(fileName).trim() || t.sidebar.markdownNote;
         const file = await writeMarkdownFile(path, `# ${title}\n\n`);
-        await loadVaultDirectory(selectedVaultDir);
+        await loadVaultDirectory(directory);
         await refreshVaultIndex(vaultRoot);
         applyOpenedFile(file);
+        setSelectedVaultDir(directory);
+        setSelectedVaultEntryPath(relativePath);
+        setExpandedDirs((current) => new Set(current).add(directory));
         return;
       } catch (error) {
         if (String(error).includes("already exists")) continue;
@@ -2575,38 +2582,55 @@ export default function App() {
     vaultRoot,
   ]);
 
-  const handleCreateNote = useCallback(async () => {
+  const handleCreateNote = useCallback(async (directory = selectedVaultDir) => {
     if (vaultRoot) {
       if (!await confirmDiscardUnsavedChanges()) return;
-      createVaultNoteFromDefaultName()
-        .catch((error) => {
-          console.error("Failed to create vault file", error);
-          setVaultError(t.errors.createFileFailed);
-        });
+      try {
+        await createVaultNoteFromDefaultName(directory);
+      } catch (error) {
+        console.error("Failed to create vault file", error);
+        setVaultError(t.errors.createFileFailed);
+      }
       return;
     }
 
     const note = createDraftNote(defaultNewNoteName, defaultSaveExt);
     setNotes((currentNotes) => [note, ...currentNotes]);
     setActiveNoteId(note.id);
-  }, [confirmDiscardUnsavedChanges, createVaultNoteFromDefaultName, defaultNewNoteName, defaultSaveExt, t.errors.createFileFailed, vaultRoot]);
+  }, [confirmDiscardUnsavedChanges, createVaultNoteFromDefaultName, defaultNewNoteName, defaultSaveExt, selectedVaultDir, t.errors.createFileFailed, vaultRoot]);
 
-  const handleCreateVaultFolder = useCallback(async () => {
+  const handleCreateVaultFolder = useCallback(async (directory = selectedVaultDir) => {
     if (!vaultRoot) return;
 
     const input = await showInputDialog(t.prompts.newFolderName, t.prompts.defaultNewFolderName);
     if (!input) return;
 
-    const relativePath = joinVaultPath(selectedVaultDir, input);
-    createVaultEntry(vaultRoot, relativePath, "directory")
-      .then(async () => {
-        await loadVaultDirectory(selectedVaultDir);
-        await refreshVaultIndex(vaultRoot);
-      })
-      .catch((error) => {
-        console.error("Failed to create vault folder", error);
-        setVaultError(t.errors.createFolderFailed);
-      });
+    const name = input.trim();
+    if (!name) return;
+    const useDefaultName = name === t.prompts.defaultNewFolderName;
+    try {
+      for (let index = 0; index < (useDefaultName ? 100 : 1); index += 1) {
+        const candidate = vaultFolderNameCandidate(name, index);
+        try {
+          const relativePath = joinVaultPath(directory, candidate);
+          await createVaultEntry(vaultRoot, relativePath, "directory");
+          await loadVaultDirectory(directory);
+          await refreshVaultIndex(vaultRoot);
+          setSelectedVaultDir(relativePath);
+          setSelectedVaultEntryPath(relativePath);
+          setExpandedDirs((current) => new Set(current).add(directory));
+          return;
+        } catch (error) {
+          if (useDefaultName && String(error).includes("already exists")) continue;
+          throw error;
+        }
+      }
+      throw new Error(t.errors.tooManyDefaultNames);
+    } catch (error) {
+      console.error("Failed to create vault folder", error);
+      setVaultError(t.errors.createFolderFailed);
+      setToastMessage(`${t.errors.createFolderFailed}: ${readableError(error)}`);
+    }
   }, [
     loadVaultDirectory,
     refreshVaultIndex,
@@ -2797,8 +2821,23 @@ export default function App() {
       vaultTagSearchPendingRef.current.clear();
       await loadVaultDirectory(parentVaultDir(entry.relativePath));
       await refreshVaultIndex(vaultRoot);
-      if (activeNote.filePath && normalizeFilePath(activeNote.filePath) === oldEntryPath) {
-        await openMarkdownFile(nextPath, { skipUnsavedCheck: true });
+      setSelectedVaultEntryPath((current) => current === null ? null : rebaseVaultRelativePath(current, entry.relativePath, nextRelativePath));
+      if (entry.kind === "directory") {
+        setSelectedVaultDir(rebaseVaultRelativePath(selectedVaultDir, entry.relativePath, nextRelativePath));
+        setExpandedDirs((current) => new Set(Array.from(current, (path) => (
+          rebaseVaultRelativePath(path, entry.relativePath, nextRelativePath)
+        ))));
+        setNotes((currentNotes) => currentNotes.map((note) => (
+          note.filePath && isSameOrChildPath(note.filePath, oldEntryPath)
+            ? { ...note, filePath: rebaseVaultRelativePath(normalizeFilePath(note.filePath), oldEntryPath, normalizeFilePath(nextPath)) }
+            : note
+        )));
+      }
+      if (activeNote.filePath && isSameOrChildPath(activeNote.filePath, oldEntryPath)) {
+        const activePath = entry.kind === "directory"
+          ? rebaseVaultRelativePath(normalizeFilePath(activeNote.filePath), oldEntryPath, normalizeFilePath(nextPath))
+          : nextPath;
+        await openMarkdownFile(activePath, { skipUnsavedCheck: true });
       }
     } catch (error) {
       console.error("Failed to refresh renamed vault entry", error);
@@ -2816,6 +2855,8 @@ export default function App() {
     notes,
     openMarkdownFile,
     refreshVaultIndex,
+    selectedVaultDir,
+    setSelectedVaultDir,
     setNotes,
     showChoiceDialog,
     showInputDialog,
@@ -2851,6 +2892,16 @@ export default function App() {
         vaultTagSearchPendingRef.current.clear();
         await loadVaultDirectory(parentVaultDir(entry.relativePath));
         await refreshVaultIndex(vaultRoot);
+        setSelectedVaultEntryPath((current) => current !== null && isSameOrChildPath(current, entry.relativePath)
+          ? parentVaultDir(entry.relativePath) : current);
+        if (entry.kind === "directory") {
+          setSelectedVaultDir(isSameOrChildPath(selectedVaultDir, entry.relativePath)
+            ? parentVaultDir(entry.relativePath) : selectedVaultDir);
+          setExpandedDirs((current) => new Set(Array.from(current).filter((path) => (
+            !isSameOrChildPath(path, entry.relativePath)
+          ))));
+        }
+        setNotes((current) => current.filter((note) => !isSameOrChildPath(note.filePath, entry.path)));
         if (isSameOrChildPath(activeNote.filePath, entry.path)) {
           const emptyNote = createEmptyNote();
           setNotes([emptyNote]);
@@ -2863,7 +2914,7 @@ export default function App() {
         console.error("Failed to delete vault entry", error);
         setVaultError(t.errors.deleteFailed);
       });
-  }, [activeNote.filePath, loadVaultDirectory, persistVaultPatch, refreshVaultIndex, showConfirmDialog, t.errors.deleteFailed, t.prompts, vaultRoot]);
+  }, [activeNote.filePath, loadVaultDirectory, persistVaultPatch, refreshVaultIndex, selectedVaultDir, setSelectedVaultDir, showConfirmDialog, t.errors.deleteFailed, t.prompts, vaultRoot]);
 
   const runEditorCommand = useCallback((action: EditorCommandAction, payload?: string, alt?: string) => {
     if (!activeNote) return;
@@ -3202,6 +3253,8 @@ export default function App() {
     event.preventDefault();
     event.stopPropagation();
     setOpenMenuId(null);
+    setSelectedVaultDir(vaultEntryCreationDirectory(entry));
+    setSelectedVaultEntryPath(entry.relativePath);
     setContextMenu({
       ...contextMenuPosition(event),
       target: entry.kind === "directory" ? "directory" : "file",
@@ -4421,13 +4474,12 @@ export default function App() {
   }, [confirmDiscardUnsavedChanges]);
 
   const handleVaultDirectoryClick = useCallback((entry: VaultTreeEntry) => {
+    setSelectedVaultDir(entry.relativePath);
+    setSelectedVaultEntryPath(entry.relativePath);
     if (entry.relativePath === "") return;
 
     const isExpanded = expandedDirs.has(entry.relativePath) && (entry.loaded || entry.loading || entry.children.length > 0);
     if (isExpanded) {
-      if (isSameOrChildPath(selectedVaultDir, entry.relativePath)) {
-        setSelectedVaultDir(parentVaultDir(entry.relativePath));
-      }
       setExpandedDirs((current) => {
         const next = new Set(current);
         for (const path of current) {
@@ -4439,12 +4491,11 @@ export default function App() {
       return;
     }
 
-    setSelectedVaultDir(entry.relativePath);
     setExpandedDirs((current) => new Set(current).add(entry.relativePath));
     if (!entry.loaded && !entry.loading) {
       loadVaultDirectory(entry.relativePath);
     }
-  }, [expandedDirs, loadVaultDirectory, selectedVaultDir, setSelectedVaultDir]);
+  }, [expandedDirs, loadVaultDirectory, setSelectedVaultDir]);
 
   const contextMenuItems = useMemo<AppContextMenuItem[]>(() => {
     if (!contextMenu) return [];
@@ -4483,8 +4534,14 @@ export default function App() {
             });
           },
         } : null,
-        commandMenuItem("file.new", "file", { separatorBefore: true }),
-        commandMenuItem("file.newFolder", "folder"),
+        {
+          ...commandMenuItem("file.new", "file", { separatorBefore: true }),
+          onSelect: () => { void handleCreateNote(vaultEntryCreationDirectory(entry)); },
+        },
+        {
+          ...commandMenuItem("file.newFolder", "folder"),
+          onSelect: () => { void handleCreateVaultFolder(vaultEntryCreationDirectory(entry)); },
+        },
         {
           id: "entry.rename",
           label: t.prompts.renameAction,
@@ -4559,6 +4616,8 @@ export default function App() {
     commandMenuItem,
     contextMenu,
     demoVaultMode,
+    handleCreateNote,
+    handleCreateVaultFolder,
     handleDeleteVaultEntry,
     handleRenameVaultEntry,
     handleVaultDirectoryClick,
@@ -4669,6 +4728,7 @@ export default function App() {
           tagFeaturesEnabled={tagFeaturesEnabled}
           expandedDirs={expandedDirs}
           selectedVaultDir={selectedVaultDir}
+          selectedEntryPath={selectedVaultEntryPath}
           activeFilePath={activeNote.filePath ?? null}
           activeNote={activeNote}
           notes={notes}
@@ -4680,6 +4740,11 @@ export default function App() {
           onTabChange={setLeftPanelTab}
           onDispatchCommand={dispatchCommand}
           onOpenMarkdownFile={(path, options) => {
+            const relativePath = vaultRoot ? relativePathFromRoot(vaultRoot, path) : null;
+            if (relativePath !== null) {
+              setSelectedVaultDir(vaultEntryCreationDirectory({ kind: "file", relativePath }));
+              setSelectedVaultEntryPath(relativePath);
+            }
             openMarkdownFile(path, options).catch((error) => {
               console.error("Failed to open vault file", error);
               setVaultError(t.errors.openVaultFileFailed);
@@ -4768,6 +4833,7 @@ export default function App() {
           viewMode={documentViewMode}
           onViewModeChange={setDocumentViewMode}
           onMarkdownChange={handleMarkdownChange}
+          onNotice={setToastMessage}
           onOpenLink={handleEditorLinkOpen}
           onCreateWikiLink={handleCreateWikiLinkTarget}
           onImportImages={importImagesForEditor}

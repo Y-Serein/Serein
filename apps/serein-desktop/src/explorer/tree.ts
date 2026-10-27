@@ -1,4 +1,10 @@
 import type { VaultDirectoryResponse, VaultTreeEntry } from "../app/types";
+import { parentVaultDir } from "../shared/markdown.js";
+
+export function vaultEntryCreationDirectory(entry: Pick<VaultTreeEntry, "kind" | "relativePath"> | null) {
+  if (!entry) return "";
+  return entry.kind === "directory" ? entry.relativePath : parentVaultDir(entry.relativePath);
+}
 
 export function toLazyVaultEntry(entry: VaultTreeEntry): VaultTreeEntry {
   return {

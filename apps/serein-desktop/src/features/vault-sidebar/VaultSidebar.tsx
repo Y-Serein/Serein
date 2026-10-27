@@ -33,6 +33,7 @@ type VaultSidebarProps = {
   tagFeaturesEnabled: boolean;
   expandedDirs: Set<string>;
   selectedVaultDir: string;
+  selectedEntryPath?: string | null;
   activeFilePath: string | null;
   activeNote: Note;
   notes: Note[];
@@ -204,6 +205,7 @@ function VaultEntry({
   t,
   expandedDirs,
   selectedVaultDir,
+  selectedEntryPath,
   activeFilePath,
   onOpenMarkdownFile,
   onVaultError,
@@ -217,6 +219,7 @@ function VaultEntry({
   t: TextBundle;
   expandedDirs: Set<string>;
   selectedVaultDir: string;
+  selectedEntryPath: string | null;
   activeFilePath: string | null;
   onOpenMarkdownFile: (path: string) => void;
   onVaultError: (message: string | null) => void;
@@ -228,7 +231,9 @@ function VaultEntry({
   const isDirectory = entry.kind === "directory";
   const expanded = entry.relativePath === ""
     || (expandedDirs.has(entry.relativePath) && (entry.loaded || entry.loading || entry.children.length > 0));
-  const showDirectorySelection = !activeFilePath;
+  const selected = selectedEntryPath !== null
+    ? entry.relativePath === selectedEntryPath
+    : (isDirectory ? !activeFilePath && entry.relativePath === selectedVaultDir : entry.path === activeFilePath);
 
   return (
     <div className="workspace-entry">
@@ -236,8 +241,8 @@ function VaultEntry({
         className={cx(
           "workspace-row",
           entry.kind,
-          entry.path === activeFilePath && "active",
-          isDirectory && showDirectorySelection && entry.relativePath === selectedVaultDir && "selected",
+          !isDirectory && selected && "active",
+          isDirectory && selected && "selected",
         )}
         style={{ "--tree-depth": depth } as CSSProperties}
         onContextMenu={(event) => onEntryContextMenu(entry, event)}
@@ -287,6 +292,7 @@ function VaultEntry({
               t={t}
               expandedDirs={expandedDirs}
               selectedVaultDir={selectedVaultDir}
+              selectedEntryPath={selectedEntryPath}
               activeFilePath={activeFilePath}
               onOpenMarkdownFile={onOpenMarkdownFile}
               onVaultError={onVaultError}
@@ -316,6 +322,7 @@ export function VaultSidebar({
   tagFeaturesEnabled,
   expandedDirs,
   selectedVaultDir,
+  selectedEntryPath = null,
   activeFilePath,
   activeNote,
   notes,
@@ -638,6 +645,7 @@ export function VaultSidebar({
                   t={t}
                   expandedDirs={expandedDirs}
                   selectedVaultDir={selectedVaultDir}
+                  selectedEntryPath={selectedEntryPath}
                   activeFilePath={activeFilePath}
                   onOpenMarkdownFile={onOpenMarkdownFile}
                   onVaultError={onVaultError}

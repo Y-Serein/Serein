@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Reduced motion layout regression</title>
+<link rel="stylesheet" href="../../src/styles.css">
+<style>
+  body { margin: 0; padding: 24px; }
+  #viewport { height: 200px; overflow: auto; overflow-anchor: none; }
+  #marker { height: 24px; }
+</style>
+<p>Virtualized layout blocks must change height immediately, including when reduced motion is enabled.</p>
+<div id="viewport"><div id="gap" class="cm-gap" style="height: 800px"></div><div id="marker">Layout marker</div></div>
+<pre id="result">Running…</pre>
+<script type="module">
+  // Run with prefers-reduced-motion both reduce and no-preference.
+  // This uses actual layout rather than checking a particular CSS declaration.
+  // A nonzero universal transition duration makes both immediate reads fail.
+  const gap = document.getElementById("gap");
+  const marker = document.getElementById("marker");
+  window.runMotionLayoutRegression = () => {
+    gap.style.height = "800px";
+    gap.getBoundingClientRect();
+    gap.style.height = "6400px";
+    const expanded = gap.getBoundingClientRect().height;
+    const markerAfterExpand = marker.getBoundingClientRect().top - gap.getBoundingClientRect().top;
+    gap.style.height = "600px";
+    const contracted = gap.getBoundingClientRect().height;
+    const markerAfterContract = marker.getBoundingClientRect().top - gap.getBoundingClientRect().top;
+    const pass = expanded === 6400 && contracted === 600
+      && markerAfterExpand === 6400 && markerAfterContract === 600;
+    return window.motionLayoutResult = {
+      pass, reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+      expanded, contracted, markerAfterExpand, markerAfterContract,
+      transitionDuration: getComputedStyle(gap).transitionDuration,
+    };
+  };
+  await document.fonts.ready;
+  await new Promise(requestAnimationFrame);
+  const result = window.runMotionLayoutRegression();
+  document.getElementById("result").textContent = JSON.stringify(result, null, 2);
+  if (!result.pass) throw new Error("Virtualized layout height was interpolated");
+</script>
+</html>

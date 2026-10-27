@@ -66,14 +66,12 @@ import {
 } from "../editor/textBufferMarkdown";
 import { textBufferPasteTransaction } from "../editor/textBufferTransactions";
 import {
-  composeMarkdownWithFrontmatter,
-  createYamlFrontmatter,
   openingMarkdownFence,
   resolveMarkdownHeading,
-  setYamlPropertyValue,
   splitYamlFrontmatter,
   splitYamlPropertyValue,
   yamlListValueFromInput,
+  yamlFrontmatterPropertyChange,
   type MarkdownHeadingTarget,
 } from "../shared/markdown";
 import {
@@ -116,6 +114,7 @@ type MarkdownTextBufferEditorProps = {
   theme: ThemeStyle;
   command: EditorCommandSignal | null;
   onCommandResult?: (result: { command: EditorCommandSignal; handled: boolean }) => void;
+  onNotice?: (message: string) => void;
   onChange: (markdown: string) => void;
   onOpenLink: (href: string) => boolean;
   onCreateWikiLink: (target: string) => Promise<string | null>;
@@ -526,6 +525,8 @@ function textBufferSelectionVisible(view: EditorView, scroller: HTMLElement) {
 }
 
 const textBufferHistoryScrollJobs = new WeakMap<EditorView, { frames: number[]; timers: number[] }>();
+const textBufferDocumentSessions = new WeakMap<EditorView, object>();
+const textBufferPasteRequests = new WeakMap<EditorView, object>();
 const pendingTextBufferCodeBlockTopLines = new WeakMap<EditorView, {
   from: number;
   replacement: string;
@@ -545,26 +546,25 @@ function clearTextBufferHistoryScrollJob(view: EditorView) {
 function runTextBufferHistoryWithEditorScroll(view: EditorView, runHistory: () => boolean) {
   const scroller = view.scrollDOM;
   const scrollTopBefore = scroller.scrollTop;
-  const selectionWasVisible = textBufferSelectionVisible(view, scroller);
-
   clearTextBufferHistoryScrollJob(view);
   const handled = runHistory();
   if (!handled) return false;
 
-  if (!selectionWasVisible) {
+  if (!textBufferSelectionVisible(view, scroller)) {
     view.dispatch({
       effects: EditorView.scrollIntoView(view.state.selection.main, { y: "center" }),
     });
     return true;
   }
 
-  const restoreScroll = () => {
-    scroller.scrollTop = scrollTopBefore;
-  };
-  restoreScroll();
-
   const frames: number[] = [];
   const timers: number[] = [];
+  const job = { frames, timers };
+  textBufferHistoryScrollJobs.set(view, job);
+  const restoreScroll = () => {
+    if (textBufferHistoryScrollJobs.get(view) === job) scroller.scrollTop = scrollTopBefore;
+  };
+  restoreScroll();
   const scheduleFrame = (callback: () => void) => {
     const frame = window.requestAnimationFrame(callback);
     frames.push(frame);
@@ -580,7 +580,9 @@ function runTextBufferHistoryWithEditorScroll(view: EditorView, runHistory: () =
   });
   scheduleTimer(50);
   scheduleTimer(120);
-  textBufferHistoryScrollJobs.set(view, { frames, timers });
+  timers.push(window.setTimeout(() => {
+    if (textBufferHistoryScrollJobs.get(view) === job) clearTextBufferHistoryScrollJob(view);
+  }, 130));
   return true;
 }
 
@@ -2878,22 +2880,6 @@ function revealTextBufferRange(
   const generation = (textBufferRevealMeasureGeneration.get(view) ?? 0) + 1;
   textBufferRevealMeasureGeneration.set(view, generation);
 
-  if (!settleMeasuredViewport) {
-    view.dispatch({ selection: EditorSelection.range(from, to) });
-    view.requestMeasure({
-      key: textBufferRevealMeasureKey,
-      read(measuredView) {
-        if (textBufferRevealMeasureGeneration.get(measuredView) !== generation) return null;
-        return Math.max(0, measuredView.lineBlockAt(from).top - textBufferRevealTopMargin);
-      },
-      write(scrollTop, measuredView) {
-        if (textBufferRevealMeasureGeneration.get(measuredView) !== generation) return;
-        if (scrollTop !== null) measuredView.scrollDOM.scrollTop = scrollTop;
-      },
-    });
-    return;
-  }
-
   const revealDocument = view.state.doc;
   let correctionCount = 0;
   let measurementPending = false;
@@ -2905,6 +2891,9 @@ function revealTextBufferRange(
   const cleanup = () => {
     if (disposed) return;
     disposed = true;
+    if (textBufferRevealMeasureGeneration.get(view) === generation) {
+      textBufferRevealMeasureGeneration.set(view, generation + 1);
+    }
     resizeObserver?.disconnect();
     view.scrollDOM.removeEventListener(scrollFeedbackEvent, requestRevealMeasure);
     view.scrollDOM.removeEventListener("wheel", cleanup);
@@ -2929,9 +2918,12 @@ function revealTextBufferRange(
     view.requestMeasure({
       key: textBufferRevealMeasureKey,
       read(measuredView) {
-        if (textBufferRevealMeasureGeneration.get(measuredView) !== generation) return null;
+        if (disposed || textBufferRevealMeasureGeneration.get(measuredView) !== generation) return null;
         if (measuredView.state.doc !== revealDocument || from > measuredView.state.doc.length) {
           return { cancel: true, targetVisible: false, scrollTop: null };
+        }
+        if (!settleMeasuredViewport) {
+          return { cancel: false, targetVisible: false, scrollTop: Math.max(0, measuredView.lineBlockAt(from).top - textBufferRevealTopMargin) };
         }
         const targetDrawn = measuredView.visibleRanges.some(
           (range) => from >= range.from && from <= range.to,
@@ -2953,6 +2945,7 @@ function revealTextBufferRange(
       },
       write(result, measuredView) {
         measurementPending = false;
+        if (disposed) return;
         if (textBufferRevealMeasureGeneration.get(measuredView) !== generation) {
           cleanup();
           return;
@@ -2970,14 +2963,17 @@ function revealTextBufferRange(
         if (result.scrollTop !== null) {
           measuredView.scrollDOM.scrollTop = result.scrollTop;
         }
+        if (!settleMeasuredViewport) cleanup();
       },
     });
   }
 
   textBufferRevealCleanup.set(view, cleanup);
-  resizeObserver = new ResizeObserver(requestRevealMeasure);
-  resizeObserver.observe(view.contentDOM);
-  view.scrollDOM.addEventListener(scrollFeedbackEvent, requestRevealMeasure);
+  if (settleMeasuredViewport) {
+    resizeObserver = new ResizeObserver(requestRevealMeasure);
+    resizeObserver.observe(view.contentDOM);
+    view.scrollDOM.addEventListener(scrollFeedbackEvent, requestRevealMeasure);
+  }
   view.scrollDOM.addEventListener("wheel", cleanup, { passive: true });
   view.scrollDOM.addEventListener("touchstart", cleanup, { passive: true });
   view.scrollDOM.addEventListener("pointerdown", cleanup, { passive: true });
@@ -2989,7 +2985,7 @@ function revealTextBufferRange(
   requestRevealMeasure();
 }
 
-async function runTextBufferCommand(view: EditorView, command: EditorCommandSignal) {
+async function runTextBufferCommand(view: EditorView, command: EditorCommandSignal, onPasteCancelled?: () => void) {
   switch (command.action) {
     case "undo":
       return undoTextBuffer(view);
@@ -3006,9 +3002,25 @@ async function runTextBufferCommand(view: EditorView, command: EditorCommandSign
       return commitTextBufferCut(view, snapshot);
     }
     case "paste": {
+      const request = {};
+      textBufferPasteRequests.set(view, request);
+      const session = textBufferDocumentSessions.get(view);
+      const document = view.state.doc;
+      const selection = view.state.selection;
       const text = await readDesktopClipboardText();
       if (!text) return false;
-      replaceSelection(view, text);
+      if (
+        textBufferPasteRequests.get(view) !== request
+        || textBufferDocumentSessions.get(view) !== session
+        || view.state.doc !== document
+        || !view.state.selection.eq(selection)
+        || !view.dom.isConnected
+      ) {
+        onPasteCancelled?.();
+        return false;
+      }
+      view.dispatch(textBufferPasteTransaction(view.state, text));
+      view.focus();
       return true;
     }
     case "selectAllSmart":
@@ -3083,6 +3095,33 @@ function imageMarkdown(images: Array<{ src: string; alt: string }>) {
   return images.map((image) => `![${image.alt || "image"}](${image.src})`).join("\n");
 }
 
+function textBufferPointerViewportEffect(view: EditorView, transaction: Transaction) {
+  if (
+    view.state !== transaction.startState
+    || !transaction.isUserEvent("select.pointer")
+    || transaction.docChanged
+    || transaction.scrollIntoView
+  ) return null;
+
+  // Rich selection can collapse an earlier link or code-language control.
+  // Keep the clicked caret on screen, rather than anchoring the viewport's
+  // first line and letting the clicked text jump when that layout shrinks.
+  const target = transaction.newSelection.main;
+  if (transaction.startState.facet(textBufferDecorationOptions).mode === "rich" && target.empty) {
+    const side = target.assoc === -1 ? -1 : 1;
+    const coordinates = view.coordsAtPos(target.head, side);
+    const viewport = view.scrollDOM.getBoundingClientRect();
+    if (coordinates && coordinates.bottom > viewport.top && coordinates.top < viewport.bottom) {
+      return {
+        effects: EditorView.scrollIntoView(EditorSelection.cursor(target.head, side), {
+          y: "start", yMargin: coordinates.top - viewport.top, x: "nearest",
+        }),
+      };
+    }
+  }
+  return { effects: view.scrollSnapshot() };
+}
+
 export function MarkdownTextBufferEditor({
   t,
   activeNote,
@@ -3090,6 +3129,7 @@ export function MarkdownTextBufferEditor({
   theme,
   command,
   onCommandResult,
+  onNotice,
   onChange,
   onOpenLink,
   onCreateWikiLink,
@@ -3113,6 +3153,7 @@ export function MarkdownTextBufferEditor({
   const onImportImagesRef = useRef(onImportImages);
   const onCreateWikiLinkRef = useRef(onCreateWikiLink);
   const onApiChangeRef = useRef(onApiChange);
+  const onNoticeRef = useRef(onNotice);
   const [currentMarkdown, setCurrentMarkdown] = useState(activeNote.markdown);
 
   onChangeRef.current = onChange;
@@ -3120,6 +3161,7 @@ export function MarkdownTextBufferEditor({
   onImportImagesRef.current = onImportImages;
   onCreateWikiLinkRef.current = onCreateWikiLink;
   onApiChangeRef.current = onApiChange;
+  onNoticeRef.current = onNotice;
   const frontmatter = useMemo(() => splitYamlFrontmatter(currentMarkdown), [currentMarkdown]);
   const frontmatterTags = frontmatter ? splitYamlPropertyValue(frontmatter.properties.find((property) => property.key.toLowerCase() === "tags")?.value ?? "").join(", ") : "";
   const frontmatterAliases = frontmatter ? splitYamlPropertyValue(frontmatter.properties.find((property) => property.key.toLowerCase() === "aliases")?.value ?? "").join(", ") : "";
@@ -3140,6 +3182,9 @@ export function MarkdownTextBufferEditor({
 
     const modeCompartment = modeCompartmentRef.current;
     const updateListener = EditorView.updateListener.of((update) => {
+      if (update.docChanged || update.selectionSet || update.transactions.some((transaction) => transaction.reconfigured)) {
+        clearTextBufferHistoryScrollJob(update.view);
+      }
       if (!update.docChanged) return;
       if (update.transactions.some((transaction) => transaction.annotation(externalMarkdownUpdate))) return;
       const nextMarkdown = update.state.doc.toString();
@@ -3228,14 +3273,7 @@ export function MarkdownTextBufferEditor({
 
     const preservePointerSelectionViewport = EditorState.transactionExtender.of((transaction) => {
       const view = viewRef.current;
-      if (
-        !view
-        || view.state !== transaction.startState
-        || !transaction.isUserEvent("select.pointer")
-        || transaction.docChanged
-        || transaction.scrollIntoView
-      ) return null;
-      return { effects: view.scrollSnapshot() };
+      return view ? textBufferPointerViewportEffect(view, transaction) : null;
     });
 
     createStateRef.current = (markdown: string, options: TextBufferDecorationOptions, tabSize: number) => EditorState.create({
@@ -3265,6 +3303,13 @@ export function MarkdownTextBufferEditor({
           indentUnit.of(" ".repeat(tabSize)),
         ]),
         updateListener,
+        EditorView.domEventObservers({
+          wheel: (_event, view) => clearTextBufferHistoryScrollJob(view),
+          pointerdown: (_event, view) => clearTextBufferHistoryScrollJob(view),
+          keydown: (_event, view) => clearTextBufferHistoryScrollJob(view),
+          beforeinput: (_event, view) => clearTextBufferHistoryScrollJob(view),
+          blur: (_event, view) => clearTextBufferHistoryScrollJob(view),
+        }),
         domHandlers,
         preservePointerSelectionViewport,
         typedPendingFenceLines,
@@ -3283,6 +3328,7 @@ export function MarkdownTextBufferEditor({
     });
 
     viewRef.current = view;
+    textBufferDocumentSessions.set(view, {});
     syncTextBufferWrapEstimateMetrics(view);
     const api: MarkdownTextBufferEditorApi = {
       getSnapshot: () => ({
@@ -3314,6 +3360,9 @@ export function MarkdownTextBufferEditor({
     return () => {
       onApiChangeRef.current?.(null);
       textBufferRevealCleanup.get(view)?.();
+      clearTextBufferHistoryScrollJob(view);
+      textBufferDocumentSessions.delete(view);
+      textBufferPasteRequests.delete(view);
       view.destroy();
       if (viewRef.current === view) viewRef.current = null;
       createStateRef.current = null;
@@ -3353,6 +3402,9 @@ export function MarkdownTextBufferEditor({
     if (activeNote.id !== activeNoteIdRef.current) {
       const createState = createStateRef.current;
       if (!createState) return;
+      textBufferRevealCleanup.get(view)?.();
+      clearTextBufferHistoryScrollJob(view);
+      textBufferDocumentSessions.set(view, {});
       activeNoteIdRef.current = activeNote.id;
       latestMarkdownRef.current = activeNote.markdown;
       setCurrentMarkdown(activeNote.markdown);
@@ -3388,7 +3440,7 @@ export function MarkdownTextBufferEditor({
     const view = viewRef.current;
     if (!view || !command || lastCommandIdRef.current === command.id) return;
     lastCommandIdRef.current = command.id;
-    void runTextBufferCommand(view, command).then((handled) => {
+    void runTextBufferCommand(view, command, () => onNoticeRef.current?.(t.errors.pasteTargetChanged)).then((handled) => {
       onCommandResult?.({ command, handled });
     });
   }, [command, onCommandResult]);
@@ -3398,15 +3450,16 @@ export function MarkdownTextBufferEditor({
     if (!view) return;
 
     const currentMarkdown = view.state.doc.toString();
-    const currentFrontmatter = splitYamlFrontmatter(currentMarkdown);
-    if (!currentFrontmatter) return;
-
+    const property = splitYamlFrontmatter(currentMarkdown)?.properties.find((item) => item.key.toLowerCase() === key);
+    const displayedValue = key === "status"
+      ? property?.value.trim() ?? ""
+      : splitYamlPropertyValue(property?.value ?? "").join(", ");
+    if (value.trim() === displayedValue) return;
     const nextValue = key === "status" ? value : yamlListValueFromInput(value);
-    const nextContent = setYamlPropertyValue(currentFrontmatter.content, key, nextValue);
-    const nextMarkdown = composeMarkdownWithFrontmatter(createYamlFrontmatter(nextContent), currentFrontmatter.body);
+    const change = yamlFrontmatterPropertyChange(currentMarkdown, key, nextValue);
+    if (!change) return;
     view.dispatch({
-      changes: { from: 0, to: view.state.doc.length, insert: nextMarkdown },
-      selection: selectionClampedToDocument(view.state.selection, nextMarkdown.length),
+      changes: change,
       annotations: richFenceMutation.of(true),
     });
   };

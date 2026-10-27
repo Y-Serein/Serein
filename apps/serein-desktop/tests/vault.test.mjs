@@ -28,6 +28,7 @@ import {
   parseYamlFrontmatterProperties,
   resolveMarkdownHeading,
   setYamlPropertyValue,
+  yamlFrontmatterPropertyChange,
   splitYamlFrontmatter,
   yamlListValueFromInput,
   yamlPropertyValues,
@@ -359,6 +360,35 @@ test("updates YAML property content from structured controls", () => {
 
   const updatedStatus = setYamlPropertyValue(updatedAliases, "status", "inactive");
   assert.equal(updatedStatus.includes("status: inactive"), true);
+});
+
+test("unchanged frontmatter controls preserve leading source lines and list formatting", () => {
+  const markdown = "\n\n---\ntags: [project, writing]\naliases:\n  - Project Atlas\nstatus: active\n---\n# task";
+  assert.equal(yamlFrontmatterPropertyChange(markdown, "tags", "[project, writing]"), null);
+  assert.equal(yamlFrontmatterPropertyChange(markdown, "aliases", "[Project Atlas]"), null);
+  assert.equal(yamlFrontmatterPropertyChange(markdown, "status", "active"), null);
+  assert.equal(markdown.split("\n")[8], "# task");
+});
+
+test("frontmatter edits replace only the requested field, preserving BOM, CRLF, fences, blanks and body", () => {
+  const markdown = "\uFEFF\r\n\r\n---\r\n\r\n  tags: [before]\r\n\r\naliases: [Atlas]\r\nstatus: active\r\n\r\n---\r\n\r\n# task\r\nbody\r\n";
+  const change = yamlFrontmatterPropertyChange(markdown, "tags", "[after]");
+  assert.ok(change);
+  const next = markdown.slice(0, change.from) + change.insert + markdown.slice(change.to);
+  assert.equal(next, markdown.replace("  tags: [before]", "  tags: [after]"));
+});
+
+test("frontmatter list replacement and field insertion/removal preserve neighboring source", () => {
+  const markdown = "\n\n***\naliases:\n  - Old\n\n  - Other\n\nstatus: active\n***\n# task";
+  const apply = (source, key, value) => {
+    const change = yamlFrontmatterPropertyChange(source, key, value);
+    return change ? source.slice(0, change.from) + change.insert + source.slice(change.to) : source;
+  };
+  const edited = apply(markdown, "aliases", "[New]");
+  assert.equal(edited, "\n\n***\naliases: [New]\n\nstatus: active\n***\n# task");
+  assert.equal(apply(edited, "tags", "[added]"), "\n\n***\naliases: [New]\n\nstatus: active\ntags: [added]\n***\n# task");
+  assert.equal(apply(edited, "aliases", ""), "\n\n***\n\nstatus: active\n***\n# task");
+  assert.equal(yamlFrontmatterPropertyChange("# task\n", "status", "active"), null);
 });
 
 test("promotes Milkdown thematic-break frontmatter when it contains YAML properties", () => {

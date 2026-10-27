@@ -29,6 +29,7 @@ export function EditorWorkspace({
   viewMode,
   onViewModeChange,
   onMarkdownChange,
+  onNotice,
   onOpenLink,
   onCreateWikiLink,
   onImportImages,
@@ -53,6 +54,7 @@ export function EditorWorkspace({
             theme={theme}
             command={command}
             onMarkdownChange={onMarkdownChange}
+            onNotice={onNotice}
             onOpenLink={onOpenLink}
             onCreateWikiLink={onCreateWikiLink}
             onImportImages={onImportImages}
