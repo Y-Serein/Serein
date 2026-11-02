@@ -648,8 +648,8 @@ button:disabled {
 }
 
 .ribbon-button {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border: 0;
   border-radius: 4px;
   background: transparent;
@@ -1430,7 +1430,7 @@ button:disabled {
   display: grid;
   grid-column: 3;
   grid-row: 2;
-  grid-template-rows: 34px minmax(0, 1fr);
+  grid-template-rows: var(--workspace-header-height, 38px) minmax(0, 1fr);
   min-width: 0;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--line) 38%, transparent);
@@ -1448,7 +1448,7 @@ button:disabled {
 
 .workspace-pane {
   display: grid;
-  grid-template-rows: 34px minmax(0, 1fr);
+  grid-template-rows: var(--workspace-header-height, 38px) minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -1796,7 +1796,7 @@ button:disabled {
 .floating-knowledge-panel {
   position: fixed;
   top: var(--floating-panel-y, 112px);
-  left: var(--floating-panel-x, 920px);
+  left: clamp(8px, var(--floating-panel-x, 920px), max(8px, calc(100vw - 368px)));
   z-index: 18;
   width: min(360px, calc(100vw - 24px));
   max-height: calc(100vh - 96px);
@@ -5176,7 +5176,7 @@ body.quick-note-body {
 
 .app-chrome {
   height: var(--chrome-height);
-  grid-template-rows: var(--titlebar-height) var(--topbar-height);
+  grid-template-rows: var(--titlebar-height);
   border-bottom: 0;
   background: color-mix(in srgb, var(--surface-bg) 92%, transparent);
   backdrop-filter: blur(18px);
@@ -6078,10 +6078,11 @@ body.quick-note-body {
 
 /* Rain-paper workspace convergence: one calm, dense system for the production shell. */
 .desktop-shell {
-  --ribbon-width: 38px;
-  --titlebar-height: 28px;
-  --topbar-height: 32px;
-  --chrome-height: calc(var(--titlebar-height) + var(--topbar-height));
+  --ribbon-width: 42px;
+  --titlebar-height: 44px;
+  --topbar-height: var(--titlebar-height);
+  --chrome-height: var(--titlebar-height);
+  --workspace-header-height: 38px;
   --font-ui: "Segoe UI Variable Text", "Avenir Next", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-mono: "Cascadia Code", "Cascadia Mono", Consolas, "SFMono-Regular", "Noto Sans Mono CJK SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", monospace;
   gap: 0;
@@ -6129,7 +6130,70 @@ body.quick-note-body {
 }
 
 .window-titlebar {
+  gap: 14px;
   min-height: var(--titlebar-height);
+  padding-left: 12px;
+}
+
+.window-titlebar > .command-bar {
+  flex: 1;
+  min-width: 0;
+  gap: 8px;
+  padding: 0;
+  border-bottom-width: 0;
+}
+
+.window-titlebar > .window-controls {
+  flex: 0 0 auto;
+  margin-left: 0;
+}
+
+.titlebar-drag-region {
+  min-width: 32px;
+}
+
+.command-bar-left {
+  flex: 0 0 auto;
+}
+
+.menu-status {
+  flex: 0 1 auto;
+  gap: 10px;
+  margin-left: 0;
+}
+
+.menu-save-status {
+  min-width: 0;
+  max-width: min(220px, 18vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-document-view-button {
+  flex: 0 0 auto;
+}
+
+.main-menu .menu-root-button {
+  height: 28px;
+  padding: 0 9px;
+}
+
+.menu-root {
+  display: flex;
+  align-items: center;
+  min-height: var(--titlebar-height);
+}
+
+.menu-popover {
+  width: 260px;
+  padding: 6px;
+}
+
+.menu-popover button {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-control);
 }
 
 .command-bar {
@@ -6146,16 +6210,16 @@ body.quick-note-body {
 .workspace-ribbon {
   border-right: 1px solid var(--line-subtle);
   background: var(--surface-bg);
-  padding: 6px 4px;
+  padding: 5px;
 }
 
 .ribbon-group {
-  gap: 4px;
+  gap: 6px;
 }
 
 .ribbon-button {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border-radius: 4px;
   color: var(--text-muted);
 }
@@ -6205,7 +6269,8 @@ body.quick-note-body {
 .knowledge-tabs.ui-segmented-tabs {
   display: flex;
   gap: 2px;
-  min-height: 34px;
+  height: var(--workspace-header-height);
+  min-height: var(--workspace-header-height);
   margin: 0;
   border: 0;
   border-bottom: 1px solid var(--line-subtle);
@@ -6221,7 +6286,9 @@ body.quick-note-body {
   position: relative;
   flex: 1;
   min-width: 0;
+  height: calc(var(--workspace-header-height) - 1px);
   min-height: 28px;
+  padding: 0 8px;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
@@ -6240,20 +6307,45 @@ body.quick-note-body {
 
 .ui-segmented-tabs button.selected::after {
   position: absolute;
-  right: 7px;
-  bottom: -1px;
-  left: 7px;
-  height: 1px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 24px;
+  margin: 0 auto;
+  height: 2px;
   background: var(--accent);
   content: "";
 }
 
+.knowledge-tabs.ui-segmented-tabs {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.knowledge-tabs.ui-segmented-tabs button {
+  flex: 1 0 auto;
+  min-width: max-content;
+  height: auto;
+}
+
 .workspace-root {
+  min-height: 42px;
+  padding: 6px 12px;
   border-bottom: 1px solid var(--line-subtle);
 }
 
+.workspace-root > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.workspace-root button {
+  height: 28px;
+}
+
 .workspace-row {
-  min-height: 25px;
+  min-height: 30px;
 }
 
 .workspace-row.active,
@@ -6282,8 +6374,9 @@ body.quick-note-body {
 }
 
 .workspace-tabbar {
-  align-items: end;
-  min-height: 34px;
+  align-items: stretch;
+  height: var(--workspace-header-height);
+  min-height: var(--workspace-header-height);
   border-bottom: 1px solid var(--line-subtle);
   background: var(--surface-panel);
   padding: 0 6px;
@@ -6291,7 +6384,7 @@ body.quick-note-body {
 }
 
 .workspace-tab {
-  height: 29px;
+  height: calc(var(--workspace-header-height) - 1px);
   border: 0;
   border-bottom: 1px solid transparent;
   border-radius: 0;
@@ -6314,6 +6407,11 @@ body.quick-note-body {
 .workspace-tab:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--accent) 58%, transparent);
   outline-offset: -2px;
+}
+
+.workspace-tab .ui-icon-button {
+  width: 24px;
+  height: 24px;
 }
 
 .workspace-compact-switcher {
@@ -6380,14 +6478,25 @@ body.quick-note-body {
   background: transparent;
 }
 
+.knowledge-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 42px;
+  padding: 4px 10px;
+}
+
 .knowledge-summary {
   display: flex;
-  min-height: 38px;
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
   align-items: center;
   gap: 5px;
-  border-bottom: 1px solid var(--line-subtle);
+  border-bottom: 0 solid var(--line-subtle);
   background: transparent;
-  padding: 0 10px;
+  padding: 0;
   box-shadow: none;
 }
 
@@ -6404,12 +6513,15 @@ body.quick-note-body {
 }
 
 .panel-mode-button {
-  margin: 0 8px 6px auto;
+  flex: 0 0 auto;
+  min-height: 28px;
+  margin: 0;
+  padding: 0 6px;
 }
 
 .knowledge-section {
   border-bottom-color: var(--line-subtle);
-  padding: 9px 10px;
+  padding: 12px;
 }
 
 .knowledge-section h3 {
@@ -6435,6 +6547,7 @@ body.quick-note-body {
 }
 
 .note-metadata span {
+  border-width: 0;
   border-radius: 3px;
   background: transparent;
   padding: 2px 5px;
@@ -6635,7 +6748,7 @@ body.quick-note-body {
 @media (max-width: 1279px) {
   .workspace-center.split {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 34px minmax(0, 1fr);
+    grid-template-rows: var(--workspace-header-height, 38px) minmax(0, 1fr);
   }
 
   .workspace-center.split .center-graph-resizer {

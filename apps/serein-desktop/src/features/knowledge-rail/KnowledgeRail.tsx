@@ -125,20 +125,21 @@ export function KnowledgeRail({
         ]}
         onChange={onTabChange}
       />
-      <Button
-        className="panel-mode-button"
-        variant="ghost"
-        icon={mode === "floating" ? <Pin size={14} /> : <PinOff size={14} />}
-        onClick={onToggleFloating}
-      >
-        {mode === "floating" ? t.knowledge.dock : t.knowledge.float}
-      </Button>
-
-      <div className="knowledge-summary" aria-label={t.knowledge.relationshipSummary(backlinkCount, outgoingCount)}>
-        <span>{backlinkCount}</span>
-        <small>{t.knowledge.backlinks}</small>
-        <span>{outgoingCount}</span>
-        <small>{t.knowledge.outgoing}</small>
+      <div className="knowledge-toolbar">
+        <div className="knowledge-summary" aria-label={t.knowledge.relationshipSummary(backlinkCount, outgoingCount)}>
+          <span>{backlinkCount}</span>
+          <small>{t.knowledge.backlinks}</small>
+          <span>{outgoingCount}</span>
+          <small>{t.knowledge.outgoing}</small>
+        </div>
+        <Button
+          className="panel-mode-button"
+          variant="ghost"
+          icon={mode === "floating" ? <Pin size={14} /> : <PinOff size={14} />}
+          onClick={onToggleFloating}
+        >
+          {mode === "floating" ? t.knowledge.dock : t.knowledge.float}
+        </Button>
       </div>
 
       {vaultMode && indexMessages.length ? (

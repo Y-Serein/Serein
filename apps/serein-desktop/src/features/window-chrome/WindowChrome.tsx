@@ -75,7 +75,87 @@ export function WindowChrome({
           <span className="serein-brand-mark" aria-hidden="true">Sy</span>
           <strong className="window-title">{APP_NAME}</strong>
         </div>
-        <div className="titlebar-drag-region" data-tauri-drag-region />
+
+        <nav
+          ref={menuBarRef}
+          className="menu-bar command-bar"
+          aria-label={t.aria.appMenu}
+          onMouseLeave={() => onOpenMenu(null)}
+        >
+          <div className="command-bar-left">
+            <nav className="main-menu" aria-label={t.aria.mainMenu}>
+              {menuGroups.map((group) => (
+                <div key={group.id} className="menu-root">
+                  <button
+                    type="button"
+                    aria-expanded={openMenuId === group.id}
+                    className={cx("menu-root-button", openMenuId === group.id && "open")}
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                    }}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onOpenMenu(group.id);
+                    }}
+                    onMouseEnter={() => onOpenMenu((current) => (current ? group.id : current))}
+                    onKeyDown={(event) => {
+                      if (event.key !== "Enter" && event.key !== " ") return;
+                      event.preventDefault();
+                      onOpenMenu(group.id);
+                    }}
+                  >
+                    {t.menuGroups[group.id as keyof typeof t.menuGroups] ?? group.label}
+                  </button>
+                  {openMenuId === group.id ? (
+                    <div className="menu-popover" role="menu">
+                      {group.items.map((item) => {
+                        const command = item.commandId ? commands[item.commandId] : null;
+                        const disabled = item.disabled || !command?.enabled;
+
+                        return (
+                          <button
+                            key={`${group.id}-${item.label}`}
+                            type="button"
+                            role="menuitem"
+                            disabled={disabled}
+                            onMouseDown={(event) => {
+                              event.preventDefault();
+                              event.stopPropagation();
+                            }}
+                            onClick={() => {
+                              if (item.commandId) {
+                                onDispatchCommand(item.commandId);
+                                onOpenMenu(null);
+                              }
+                            }}
+                          >
+                            <span>{item.commandId ? (t.commandLabels[item.commandId as keyof typeof t.commandLabels] ?? item.label) : item.label}</span>
+                            <kbd>{getShortcutForCommand(shortcuts, item.commandId)}</kbd>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
+              ))}
+            </nav>
+          </div>
+
+          <div className="titlebar-drag-region" data-tauri-drag-region />
+          <div className="menu-status">
+            {statusText ? <span className="menu-save-status" title={statusText}>{statusText}</span> : null}
+            <Button
+              className="menu-document-view-button"
+              variant="ghost"
+              icon={documentViewIcon}
+              title={t.modeNames[nextDocumentViewMode]}
+              onClick={() => onDocumentViewModeChange(nextDocumentViewMode)}
+            >
+              {t.modeNames[documentViewMode]}
+            </Button>
+          </div>
+        </nav>
         <div
           className="window-controls"
           aria-label={t.aria.windowControls}
@@ -101,88 +181,6 @@ export function WindowChrome({
             disabled={windowActionPending !== null}
             onClick={() => onWindowAction("close")}
           />
-        </div>
-      </header>
-
-      <header
-        ref={menuBarRef}
-        className="menu-bar command-bar"
-        aria-label={t.aria.appMenu}
-        onMouseDown={onChromeMouseDown}
-        onDoubleClick={onChromeDoubleClick}
-        onMouseLeave={() => onOpenMenu(null)}
-      >
-        <div className="command-bar-left">
-          <nav className="main-menu" aria-label={t.aria.mainMenu}>
-            {menuGroups.map((group) => (
-              <div key={group.id} className="menu-root">
-                <button
-                  type="button"
-                  aria-expanded={openMenuId === group.id}
-                  className={cx("menu-root-button", openMenuId === group.id && "open")}
-                  onMouseDown={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                  }}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onOpenMenu(group.id);
-                  }}
-                  onMouseEnter={() => onOpenMenu((current) => (current ? group.id : current))}
-                  onKeyDown={(event) => {
-                    if (event.key !== "Enter" && event.key !== " ") return;
-                    event.preventDefault();
-                    onOpenMenu(group.id);
-                  }}
-                >
-                  {t.menuGroups[group.id as keyof typeof t.menuGroups] ?? group.label}
-                </button>
-                {openMenuId === group.id ? (
-                  <div className="menu-popover" role="menu">
-                    {group.items.map((item) => {
-                      const command = item.commandId ? commands[item.commandId] : null;
-                      const disabled = item.disabled || !command?.enabled;
-
-                      return (
-                        <button
-                          key={`${group.id}-${item.label}`}
-                          type="button"
-                          role="menuitem"
-                          disabled={disabled}
-                          onMouseDown={(event) => {
-                            event.preventDefault();
-                            event.stopPropagation();
-                          }}
-                          onClick={() => {
-                            if (item.commandId) {
-                              onDispatchCommand(item.commandId);
-                              onOpenMenu(null);
-                            }
-                          }}
-                        >
-                          <span>{item.commandId ? (t.commandLabels[item.commandId as keyof typeof t.commandLabels] ?? item.label) : item.label}</span>
-                          <kbd>{getShortcutForCommand(shortcuts, item.commandId)}</kbd>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : null}
-              </div>
-            ))}
-          </nav>
-        </div>
-
-        <div className="menu-status">
-          {statusText ? <span>{statusText}</span> : null}
-          <Button
-            className="menu-document-view-button"
-            variant="ghost"
-            icon={documentViewIcon}
-            title={t.modeNames[nextDocumentViewMode]}
-            onClick={() => onDocumentViewModeChange(nextDocumentViewMode)}
-          >
-            {t.modeNames[documentViewMode]}
-          </Button>
         </div>
       </header>
     </div>
