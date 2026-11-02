@@ -37,7 +37,7 @@ const MAX_UI_SCALE = 130;
 
 type QuickNoteStatus = "draft" | "saving" | "saved" | "error";
 type QuickNoteLanguage = "zh-CN" | "en-US";
-type QuickNoteTheme = "daily" | "eye" | "ink" | "mint" | "moss" | "v5" | "v6";
+type QuickNoteTheme = "daily" | "eye" | "ink" | "mint" | "moss" | "porcelain" | "v5" | "v6";
 type SaveFileExt = "md" | "txt";
 type QuickNoteTimestamp = ReturnType<typeof quickNoteTimestamp>;
 type QuickNoteTextCommand = "cut" | "copy" | "paste" | "selectAll";
@@ -182,6 +182,7 @@ function isQuickNoteTheme(value: unknown): value is QuickNoteTheme {
     || value === "ink"
     || value === "mint"
     || value === "moss"
+    || value === "porcelain"
     || value === "v5"
     || value === "v6";
 }

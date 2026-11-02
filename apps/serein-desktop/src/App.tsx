@@ -3157,6 +3157,7 @@ export default function App() {
     "view.toggleRightPanel": { id: "view.toggleRightPanel", label: t.commandLabels["view.toggleRightPanel"], enabled: true, run: () => setRightPanelVisible((visible) => !visible) },
     "theme.mint": { id: "theme.mint", label: t.commandLabels["theme.mint"], enabled: theme !== "mint", run: () => setTheme("mint") },
     "theme.v6": { id: "theme.v6", label: t.commandLabels["theme.v6"], enabled: theme !== "v6", run: () => setTheme("v6") },
+    "theme.porcelain": { id: "theme.porcelain", label: t.commandLabels["theme.porcelain"], enabled: theme !== "porcelain", run: () => setTheme("porcelain") },
     "theme.moss": { id: "theme.moss", label: t.commandLabels["theme.moss"], enabled: theme !== "moss", run: () => setTheme("moss") },
     "theme.eye": { id: "theme.eye", label: t.commandLabels["theme.eye"], enabled: theme !== "eye", run: () => setTheme("eye") },
     "theme.v5": { id: "theme.v5", label: t.commandLabels["theme.v5"], enabled: theme !== "v5", run: () => setTheme("v5") },

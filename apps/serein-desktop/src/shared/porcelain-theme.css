@@ -1,0 +1,139 @@
+/* Mesh / Swarm palette translated to the existing Serein shell.
+   Keep layout, editor metrics and scroll ownership outside the theme. */
+.desktop-shell[data-theme="porcelain"],
+.quick-note-window-shell[data-theme="porcelain"] {
+  color-scheme: light;
+  --surface-bg: #f8f7f3;
+  --surface-panel: #f8f7f3;
+  --surface-panel-muted: #f3f3ed;
+  --surface-panel-raised: #fffefa;
+  --line-subtle: #ecece5;
+  --line-strong: #dcded6;
+  --text-primary: #2d302e;
+  --text-secondary: #454942;
+  --text-muted: #70736e;
+  --accent: #bd592b;
+  --accent-soft: #fbefe5;
+  --accent-strong: #97431d;
+  --danger: #ad4942;
+  --danger-soft: #fff0f0;
+  --shadow-soft: 0 1px 2px rgb(45 48 46 / 4%);
+  --shadow-panel: 0 0 0 1px rgb(45 48 46 / 4%), 0 8px 28px rgb(45 48 46 / 10%);
+  --radius-panel: 8px;
+  --radius-control: 4px;
+  --shell-glow: transparent;
+  --shell-bg-start: #fffefa;
+  --editor-surface: #fffefa;
+  --editor-paper: #fffefa;
+  --code-surface: #f3f3ed;
+  --font-ui: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --bg: var(--surface-bg);
+  --panel: var(--surface-panel);
+  --paper: var(--editor-paper);
+  --paper-soft: var(--surface-panel-muted);
+  --ink: var(--text-primary);
+  --muted: var(--text-muted);
+  --line: var(--line-strong);
+  --accent-cool: var(--accent);
+  --shadow: var(--shadow-panel);
+  background: var(--surface-bg);
+}
+
+.desktop-shell[data-theme="porcelain"] .app-chrome,
+.desktop-shell[data-theme="porcelain"] .window-titlebar,
+.desktop-shell[data-theme="porcelain"] .menu-bar {
+  background: var(--editor-paper);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.desktop-shell[data-theme="porcelain"] .workspace-ribbon,
+.desktop-shell[data-theme="porcelain"] .left-rail,
+.desktop-shell[data-theme="porcelain"] .right-rail,
+.desktop-shell[data-theme="porcelain"] .sidebar-tabs,
+.desktop-shell[data-theme="porcelain"] .knowledge-tabs {
+  background: var(--surface-panel);
+}
+
+.desktop-shell[data-theme="porcelain"] .workspace-tabbar,
+.desktop-shell[data-theme="porcelain"] .workspace-statusbar {
+  background: var(--editor-paper);
+}
+
+.desktop-shell[data-theme="porcelain"] .sidebar-statusbar,
+.desktop-shell[data-theme="porcelain"] .serein-frontmatter-panel {
+  background: var(--surface-panel);
+}
+
+.desktop-shell[data-theme="porcelain"] .ribbon-button.active,
+.desktop-shell[data-theme="porcelain"] .workspace-row.active,
+.desktop-shell[data-theme="porcelain"] .workspace-row.selected,
+.desktop-shell[data-theme="porcelain"] .settings-nav button.selected {
+  color: var(--text-primary);
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.desktop-shell[data-theme="porcelain"] .ui-segmented-tabs button {
+  font-weight: 500;
+}
+
+.desktop-shell[data-theme="porcelain"] .ui-button-primary {
+  border-color: #dfac8d;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.desktop-shell[data-theme="porcelain"] .ui-button-primary:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: #f4e2d4;
+}
+
+.desktop-shell[data-theme="porcelain"] .ui-button-primary:active:not(:disabled) {
+  background: #eed4c1;
+}
+
+.desktop-shell[data-theme="porcelain"] :is(.ui-button, .ui-icon-button, .theme-option, .settings-nav button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.desktop-shell[data-theme="porcelain"] .menu-popover,
+.desktop-shell[data-theme="porcelain"] .app-context-menu,
+.desktop-shell[data-theme="porcelain"] .command-palette,
+.desktop-shell[data-theme="porcelain"] .settings-panel,
+.desktop-shell[data-theme="porcelain"] .app-dialog,
+.desktop-shell[data-theme="porcelain"] .quickstart-panel,
+.desktop-shell[data-theme="porcelain"] .floating-knowledge-panel .knowledge-panel {
+  border-color: var(--line-strong);
+  border-radius: var(--radius-panel);
+  background: var(--surface-panel-raised);
+  box-shadow: var(--shadow-panel);
+  backdrop-filter: none;
+}
+
+.desktop-shell[data-theme="porcelain"] .settings-nav {
+  border-right-color: var(--line-subtle);
+}
+
+.desktop-shell[data-theme="porcelain"] .theme-option {
+  border-color: var(--line-subtle);
+  background: var(--editor-paper);
+  box-shadow: none;
+}
+
+.desktop-shell[data-theme="porcelain"] .theme-option.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  box-shadow: none;
+}
+
+.theme-swatch.porcelain {
+  background: linear-gradient(135deg, #fffefa 0 50%, #bd592b 50%);
+}
+
+.desktop-shell[data-theme="porcelain"] input,
+.quick-note-window-shell[data-theme="porcelain"] input {
+  accent-color: var(--accent);
+}

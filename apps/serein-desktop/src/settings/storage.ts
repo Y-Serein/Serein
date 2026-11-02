@@ -31,6 +31,7 @@ function isThemeStyle(value: unknown): value is ThemeStyle {
     || value === "ink"
     || value === "mint"
     || value === "moss"
+    || value === "porcelain"
     || value === "v5"
     || value === "v6";
 }

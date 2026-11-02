@@ -5,10 +5,29 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#b9ddd2" />
     <title>Serein</title>
+    <script>
+      // Apply the saved porcelain surface before React and its styles arrive.
+      // A blocked or malformed preference falls back to the existing startup screen.
+      (() => {
+        try {
+          const raw = localStorage.getItem("serein.settings.v1")
+            ?? localStorage.getItem("ys-writer.settings.v1");
+          if (!raw || JSON.parse(raw).theme !== "porcelain") return;
+          const style = document.documentElement.style;
+          style.setProperty("--startup-shell", "#FFFEFA");
+          style.setProperty("--startup-panel", "#F8F7F3");
+          style.setProperty("--startup-paper", "#FFFEFA");
+          style.setProperty("--startup-ink", "#2D302E");
+          document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#FFFEFA");
+        } catch {
+          // Storage can be unavailable; startup remains independent of preferences.
+        }
+      })();
+    </script>
     <style>
       :root {
         color-scheme: light;
-        background: #b9ddd2;
+        background: var(--startup-shell, #b9ddd2);
       }
 
       html,
@@ -18,7 +37,7 @@
         height: 100%;
         margin: 0;
         overflow: hidden;
-        background: #b9ddd2;
+        background: var(--startup-shell, #b9ddd2);
       }
 
       #root:empty::before {
@@ -26,8 +45,8 @@
         position: fixed;
         inset: 0;
         background:
-          linear-gradient(180deg, #b9ddd2 0 76px, transparent 76px),
-          linear-gradient(90deg, #b9ddd2 0 44px, #e3f2ec 44px 284px, #eff9f4 284px);
+          linear-gradient(180deg, var(--startup-shell, #b9ddd2) 0 76px, transparent 76px),
+          linear-gradient(90deg, var(--startup-shell, #b9ddd2) 0 44px, var(--startup-panel, #e3f2ec) 44px 284px, var(--startup-paper, #eff9f4) 284px);
       }
     </style>
   </head>

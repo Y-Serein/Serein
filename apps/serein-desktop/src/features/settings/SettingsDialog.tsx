@@ -535,6 +535,7 @@ export function SettingsDialog({
                   {([
                     ["mint", t.commandLabels["theme.mint"], "theme.mint"],
                     ["v6", t.commandLabels["theme.v6"], "theme.v6"],
+                    ["porcelain", t.commandLabels["theme.porcelain"], "theme.porcelain"],
                     ["moss", t.commandLabels["theme.moss"], "theme.moss"],
                     ["eye", t.commandLabels["theme.eye"], "theme.eye"],
                     ["v5", t.commandLabels["theme.v5"], "theme.v5"],
