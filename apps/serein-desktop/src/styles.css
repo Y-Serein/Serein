@@ -3550,23 +3550,30 @@ mjx-container[display][width="full"] {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 7px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--paper);
-  color: var(--muted);
-  padding: 0 9px;
+  gap: 9px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-secondary);
 }
 
 .palette-search input {
   min-width: 0;
+  width: 100%;
+  min-height: 44px;
   appearance: none;
   border: 0;
   outline: 0;
   background: transparent;
   caret-color: var(--accent);
   color: var(--ink);
-  font: calc(13px * var(--ui-scale, 1)) / 1 var(--font-ui);
+  padding: 10px 0;
+  font: calc(13px * var(--ui-scale, 1)) / 1.5 var(--font-ui);
+}
+
+.palette-search input::placeholder {
+  color: color-mix(in srgb, var(--text-secondary) 80%, var(--ink));
+  opacity: 1;
 }
 
 .search-result-item small {
@@ -4282,7 +4289,7 @@ body.quick-note-body {
 }
 
 .palette-search {
-  height: 38px;
+  min-height: 44px;
 }
 
 .palette-results {
@@ -6681,26 +6688,65 @@ body.quick-note-body {
   gap: 0;
   padding: 0;
   overflow: hidden;
+  background:
+    linear-gradient(var(--surface-panel-raised), var(--surface-panel-raised)),
+    var(--panel);
 }
 
-.command-palette header,
+.command-palette header {
+  min-height: 40px;
+  margin: 0;
+  padding: 6px 14px;
+  color: var(--text-secondary);
+}
+
+.command-palette header strong {
+  font-size: calc(13px * var(--ui-scale, 1));
+  line-height: 1.5;
+}
+
+.command-palette header button {
+  height: auto;
+  min-height: 26px;
+  border-color: var(--line-subtle);
+  background: transparent;
+  color: color-mix(in srgb, var(--text-secondary) 80%, var(--ink));
+  padding: 3px 7px;
+  font-size: calc(11px * var(--ui-scale, 1));
+  line-height: 1.5;
+}
+
+.command-palette header button:hover {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
 .palette-search {
   margin: 0;
   border-bottom: 1px solid var(--line-subtle);
-  padding: 0 12px;
+  background: color-mix(in srgb, var(--panel-muted) 50%, transparent);
+  padding: 0 14px;
+}
+
+.palette-search:focus-within {
+  color: var(--accent-strong);
+  box-shadow: inset 0 -2px color-mix(in srgb, var(--accent) 80%, var(--ink));
 }
 
 .palette-results {
-  gap: 1px;
-  padding: 5px;
+  gap: 2px;
+  padding: 6px;
 }
 
 .palette-item {
-  min-height: 32px;
+  min-height: 48px;
+  grid-template-columns: 16px minmax(0, 1fr);
   border-color: transparent;
   border-radius: 4px;
   background: transparent;
-  padding: 6px 8px;
+  padding: 8px;
+  font-size: calc(13px * var(--ui-scale, 1));
+  line-height: 1.5;
 }
 
 .palette-item.primary,
@@ -6709,6 +6755,21 @@ body.quick-note-body {
   border-color: transparent;
   background: var(--accent-soft);
   transform: none;
+}
+
+.palette-item:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 80%, var(--ink));
+  outline-offset: -2px;
+}
+
+.palette-item > svg {
+  color: var(--text-secondary);
+}
+
+.palette-item small,
+.palette-empty {
+  color: color-mix(in srgb, var(--text-secondary) 80%, var(--ink));
+  line-height: 1.5;
 }
 
 .settings-backdrop {

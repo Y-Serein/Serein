@@ -281,6 +281,7 @@ export function CommandPalette({
           <input
             ref={inputRef}
             value={query}
+            aria-label={placeholder}
             placeholder={placeholder}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
