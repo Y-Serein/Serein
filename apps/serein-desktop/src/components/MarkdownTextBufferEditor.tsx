@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { textBufferSmoothWheel, smoothWheelMode } from "../editor/smoothWheel";
 import { defaultKeymap, history, historyKeymap, indentWithTab, redo, undo } from "@codemirror/commands";
 import { markdown as markdownSupport, markdownLanguage } from "@codemirror/lang-markdown";
 import { HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language";
@@ -65,13 +66,11 @@ import {
   type TextBufferTableData,
 } from "../editor/textBufferMarkdown";
 import { textBufferPasteTransaction } from "../editor/textBufferTransactions";
+import { xmindMetadataLine } from "../features/mindmap/xmindMetadata";
 import {
   openingMarkdownFence,
   resolveMarkdownHeading,
   splitYamlFrontmatter,
-  splitYamlPropertyValue,
-  yamlListValueFromInput,
-  yamlFrontmatterPropertyChange,
   type MarkdownHeadingTarget,
 } from "../shared/markdown";
 import {
@@ -121,6 +120,7 @@ type MarkdownTextBufferEditorProps = {
   onImportImages: (files: File[]) => Promise<Array<{ src: string; alt: string }>>;
   imagePreviewMap: Record<string, string>;
   editorTabSize: number;
+  editorScrollMode: "direct" | "standard" | "soft";
   showImageSourceOnFocus: boolean;
   normalizeWindowsImagePaths: boolean;
   showFrontmatterTagRow: boolean;
@@ -2124,6 +2124,11 @@ function buildTyporaDocumentDecorations(
 
     const tableRange = tableRanges.find((item) => line.from >= item.from && line.to <= item.to);
     if (options.mode === "rich" && tableRange) return;
+    if (options.mode === "rich" && line.kind !== "code" && line.kind !== "codeFence" && xmindMetadataLine(line.text)) {
+      builder.add(line.from, line.from, Decoration.line({ class: "serein-buffer-hidden-line" }));
+      builder.addAtomic(line.from, line.to, Decoration.replace({}));
+      return;
+    }
 
     while (
       blockMathRanges[blockMathRangeIndex]
@@ -2172,7 +2177,10 @@ function buildTyporaDocumentDecorations(
         attributes: codeBlock ? codeBlockLineAttributes(codeBlock) : undefined,
       }));
     } else if (line.kind === "heading") {
-      builder.add(line.from, line.from, Decoration.line({ class: `serein-buffer-heading-line serein-buffer-h${line.headingLevel ?? 1}` }));
+      const firstBodyHeading = frontmatterEnd > 0 && line.from === frontmatterEnd;
+      builder.add(line.from, line.from, Decoration.line({
+        class: `serein-buffer-heading-line serein-buffer-h${line.headingLevel ?? 1}${firstBodyHeading ? " serein-buffer-first-body-heading" : ""}`,
+      }));
     }
 
     if (line.richQuoteDepth || line.richListDepth) {
@@ -2201,7 +2209,7 @@ function buildTyporaDocumentDecorations(
             `--serein-quote-indent: ${Math.max(0, (line.richQuoteDepth ?? 0) - 1) * 22}px`,
             `--serein-quote-rail-width: ${Math.max(3, ((line.richQuoteDepth ?? 0) - 1) * 22 + 3)}px`,
             `--serein-list-depth: ${line.richListDepth ?? 0}`,
-            `--serein-list-indent: ${Math.max(0, (line.richListDepth ?? 0) - 1) * 24}px`,
+            `--serein-list-indent: ${Math.max(0, (line.richListDepth ?? 0) - 1) * 1.6}em`,
           ].join("; "),
         },
       }));
@@ -2333,7 +2341,13 @@ function buildTyporaActiveDecorations(state: EditorState): TyporaActiveDecoratio
   });
 
   if (frontmatterEnd > 0) {
-    builder.addAtomic(0, frontmatterEnd, Decoration.replace({}));
+    // Keep the closing fence's line break outside the replacement. When the
+    // first heading immediately follows frontmatter, it must remain its own line.
+    const hiddenEnd = document.markdown[frontmatterEnd - 1] === "\n"
+      ? frontmatterEnd - 1
+      : frontmatterEnd;
+    builder.add(0, 0, Decoration.line({ class: "serein-buffer-frontmatter-spacer" }));
+    builder.addAtomic(0, hiddenEnd, Decoration.replace({}));
   }
 
   if (options.mode === "rich") {
@@ -2932,8 +2946,8 @@ function revealTextBufferRange(
         const viewport = measuredView.scrollDOM.getBoundingClientRect();
         const targetVisible = Boolean(
           coordinates
-          && coordinates.bottom >= viewport.top + 8
-          && coordinates.top <= viewport.bottom - 8,
+          && coordinates.top >= viewport.top + 8
+          && coordinates.bottom <= viewport.bottom - 8,
         );
         return {
           cancel: false,
@@ -3136,6 +3150,7 @@ export function MarkdownTextBufferEditor({
   onImportImages,
   imagePreviewMap,
   editorTabSize,
+  editorScrollMode,
   showImageSourceOnFocus,
   showFrontmatterTagRow,
   onApiChange,
@@ -3144,6 +3159,9 @@ export function MarkdownTextBufferEditor({
   const viewRef = useRef<EditorView | null>(null);
   const modeCompartmentRef = useRef(new Compartment());
   const indentCompartmentRef = useRef(new Compartment());
+  const scrollCompartmentRef = useRef(new Compartment());
+  const scrollModeRef = useRef(editorScrollMode);
+  scrollModeRef.current = editorScrollMode;
   const latestMarkdownRef = useRef(activeNote.markdown);
   const activeNoteIdRef = useRef(activeNote.id);
   const createStateRef = useRef<((markdown: string, options: TextBufferDecorationOptions, tabSize: number) => EditorState) | null>(null);
@@ -3163,9 +3181,6 @@ export function MarkdownTextBufferEditor({
   onApiChangeRef.current = onApiChange;
   onNoticeRef.current = onNotice;
   const frontmatter = useMemo(() => splitYamlFrontmatter(currentMarkdown), [currentMarkdown]);
-  const frontmatterTags = frontmatter ? splitYamlPropertyValue(frontmatter.properties.find((property) => property.key.toLowerCase() === "tags")?.value ?? "").join(", ") : "";
-  const frontmatterAliases = frontmatter ? splitYamlPropertyValue(frontmatter.properties.find((property) => property.key.toLowerCase() === "aliases")?.value ?? "").join(", ") : "";
-  const frontmatterStatus = frontmatter?.properties.find((property) => property.key.toLowerCase() === "status")?.value.trim() ?? "";
   const showFrontmatterPanel = Boolean(frontmatter && showFrontmatterTagRow && editorMode === "rich");
   const decorationOptions = useMemo<TextBufferDecorationOptions>(() => ({
     mode: editorMode,
@@ -3181,7 +3196,20 @@ export function MarkdownTextBufferEditor({
     if (!host) return undefined;
 
     const modeCompartment = modeCompartmentRef.current;
+    const outlineMeasureKey = {};
+    let lastOutlinePosition = "";
+    const publishOutlinePosition = (view: EditorView) => view.requestMeasure({
+      key: outlineMeasureKey,
+      read: () => view.lineBlockAtHeight(Math.max(0, view.scrollDOM.getBoundingClientRect().top + 12 - view.documentTop)).from,
+      write: position => {
+        const key = `${activeNoteIdRef.current}:${position}`;
+        if (key === lastOutlinePosition) return;
+        lastOutlinePosition = key;
+        window.dispatchEvent(new CustomEvent('serein-editor-position', { detail: { noteId: activeNoteIdRef.current, position } }));
+      },
+    });
     const updateListener = EditorView.updateListener.of((update) => {
+      if (update.viewportChanged || update.docChanged) publishOutlinePosition(update.view);
       if (update.docChanged || update.selectionSet || update.transactions.some((transaction) => transaction.reconfigured)) {
         clearTextBufferHistoryScrollJob(update.view);
       }
@@ -3303,6 +3331,8 @@ export function MarkdownTextBufferEditor({
           indentUnit.of(" ".repeat(tabSize)),
         ]),
         updateListener,
+        textBufferSmoothWheel,
+        scrollCompartmentRef.current.of(smoothWheelMode.of(scrollModeRef.current)),
         EditorView.domEventObservers({
           wheel: (_event, view) => clearTextBufferHistoryScrollJob(view),
           pointerdown: (_event, view) => clearTextBufferHistoryScrollJob(view),
@@ -3328,6 +3358,9 @@ export function MarkdownTextBufferEditor({
     });
 
     viewRef.current = view;
+    const publishScroll = () => publishOutlinePosition(view);
+    view.scrollDOM.addEventListener('scroll', publishScroll, { passive: true });
+    publishOutlinePosition(view);
     textBufferDocumentSessions.set(view, {});
     syncTextBufferWrapEstimateMetrics(view);
     const api: MarkdownTextBufferEditorApi = {
@@ -3359,6 +3392,7 @@ export function MarkdownTextBufferEditor({
     onApiChangeRef.current?.(api);
     return () => {
       onApiChangeRef.current?.(null);
+      view.scrollDOM.removeEventListener('scroll', publishScroll);
       textBufferRevealCleanup.get(view)?.();
       clearTextBufferHistoryScrollJob(view);
       textBufferDocumentSessions.delete(view);
@@ -3394,6 +3428,10 @@ export function MarkdownTextBufferEditor({
       ]),
     });
   }, [editorTabSize]);
+
+  useEffect(() => {
+    viewRef.current?.dispatch({ effects: scrollCompartmentRef.current.reconfigure(smoothWheelMode.of(editorScrollMode)) });
+  }, [editorScrollMode]);
 
   useEffect(() => {
     const view = viewRef.current;
@@ -3445,76 +3483,9 @@ export function MarkdownTextBufferEditor({
     });
   }, [command, onCommandResult]);
 
-  const updateFrontmatterProperty = (key: "tags" | "aliases" | "status", value: string) => {
-    const view = viewRef.current;
-    if (!view) return;
-
-    const currentMarkdown = view.state.doc.toString();
-    const property = splitYamlFrontmatter(currentMarkdown)?.properties.find((item) => item.key.toLowerCase() === key);
-    const displayedValue = key === "status"
-      ? property?.value.trim() ?? ""
-      : splitYamlPropertyValue(property?.value ?? "").join(", ");
-    if (value.trim() === displayedValue) return;
-    const nextValue = key === "status" ? value : yamlListValueFromInput(value);
-    const change = yamlFrontmatterPropertyChange(currentMarkdown, key, nextValue);
-    if (!change) return;
-    view.dispatch({
-      changes: change,
-      annotations: richFenceMutation.of(true),
-    });
-  };
-
   return (
-    <div className={showFrontmatterPanel ? "serein-text-buffer-shell show-frontmatter-row" : "serein-text-buffer-shell"}>
-      {showFrontmatterPanel ? (
-        <div className="serein-frontmatter-panel" data-keyboard-reveal="true" aria-label={t.editor.frontmatter.properties}>
-          <div className="serein-frontmatter-strip">
-            <input
-              key={`tags:${frontmatterTags}`}
-              className="serein-frontmatter-inline-input serein-frontmatter-tags-input"
-              defaultValue={frontmatterTags}
-              aria-label={t.editor.frontmatter.tags}
-              onBlur={(event) => updateFrontmatterProperty("tags", event.currentTarget.value)}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter") return;
-                updateFrontmatterProperty("tags", event.currentTarget.value);
-                event.currentTarget.blur();
-              }}
-            />
-            <button
-              type="button"
-              className="serein-frontmatter-token"
-              data-active={frontmatterStatus.toLowerCase() === "active" ? "true" : "false"}
-              title={frontmatterStatus.toLowerCase() === "active" ? t.editor.frontmatter.active : t.editor.frontmatter.inactive}
-              onClick={() => updateFrontmatterProperty("status", frontmatterStatus.toLowerCase() === "active" ? "inactive" : "active")}
-            >
-              <span className="serein-frontmatter-token-edge">--</span>
-              <span className="serein-frontmatter-token-core">{frontmatterStatus || "status"}</span>
-              <span className="serein-frontmatter-token-edge">--</span>
-            </button>
-            <div className="serein-frontmatter-alias-cell">
-              <input
-                key={`aliases:${frontmatterAliases}`}
-                className="serein-frontmatter-inline-input serein-frontmatter-aliases-input"
-                defaultValue={frontmatterAliases}
-                aria-label={t.editor.frontmatter.aliases}
-                onBlur={(event) => updateFrontmatterProperty("aliases", event.currentTarget.value)}
-                onKeyDown={(event) => {
-                  if (event.key !== "Enter") return;
-                  updateFrontmatterProperty("aliases", event.currentTarget.value);
-                  event.currentTarget.blur();
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      ) : null}
-      <div
-        ref={hostRef}
-        className="serein-text-buffer-editor"
-        data-mode={editorMode}
-        data-note-id={activeNote.id}
-      />
+    <div data-properties={showFrontmatterPanel} className="serein-text-buffer-shell">
+      <div ref={hostRef} className="serein-text-buffer-editor" data-mode={editorMode} data-note-id={activeNote.id} />
     </div>
   );
 }

@@ -23,11 +23,19 @@
     "src/recovery/workingCopy.ts",
     "src/explorer/tree.ts",
     "src/features/mindmap/layout.ts",
+    "src/features/mindmap/scene.ts",
+    "src/features/mindmap/viewState.ts",
+    "src/features/mindmap/viewport.ts",
+    "src/features/mindmap/xmindMetadata.ts",
     "src/features/mindmap/model.ts",
+    "src/features/mindmap/projection.ts",
+    "src/features/mindmap/xmindExport.ts",
+    "src/features/mindmap/xmindImport.ts",
     "src/shared/markdown.ts",
     "src/shared/mermaid.ts",
     "src/vault/index.ts",
     "src/vault/rewriteTransaction.ts",
-    "src/vault/workspace.ts"
+    "src/vault/workspace.ts",
+    "src/vault/entryMutation.ts"
   ]
 }

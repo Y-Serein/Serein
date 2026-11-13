@@ -1,0 +1,20 @@
+.cloud-dialog:has(.serein-task-native){width:min(1120px,100%);max-height:calc(100dvh - 48px)}
+.serein-task-native{overflow:auto;padding:20px 24px;--cloud-ink:var(--ink);--cloud-muted:color-mix(in srgb,var(--muted) 65%,var(--ink));--cloud-line:var(--line);--cloud-white:var(--panel);--cloud-accent:color-mix(in srgb,var(--accent) 40%,var(--ink));--cloud-danger:color-mix(in srgb,var(--danger,#b43c38) 40%,var(--ink));--cloud-success:color-mix(in srgb,var(--success,#167f54) 40%,var(--ink));--cloud-warning:color-mix(in srgb,var(--warning,#946000) 40%,var(--ink));--cloud-warning-soft:var(--panel)}
+@media(max-width:640px){.serein-task-native{padding:16px}.cloud-dialog:has(.serein-task-native){max-height:calc(100dvh - 24px)}}
+
+.task-notice-icon{position:relative;display:inline-flex}.task-notice-count,.task-notice-error{position:absolute;top:-7px;right:-9px;font-size:9px;line-height:14px;min-width:14px;padding:0 2px;text-align:center;border-radius:7px;background:var(--ink);color:var(--panel)}
+
+.serein-task-native .st-button.st-primary{color:var(--panel)}
+
+.serein-task-root .st-feedback { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
+.serein-task-root .st-freshness { color: var(--text-secondary); font-size: 12px; }
+.serein-task-root .st-error-details { margin: 0 0 12px; font-size: 12px; overflow-wrap: anywhere; }
+.serein-task-root .st-error-details summary { cursor: pointer; }
+.serein-task-root .st-error-details p { white-space: pre-wrap; }
+.serein-task-root [data-st-status][data-error="true"] { color: var(--cloud-danger, #ae3c31); }
+
+.task-auth-recovery { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding: 12px 24px; }
+.task-auth-recovery > strong { font-size: 13px; }
+.task-auth-recovery > details { grid-column: 1 / -1; font-size: 12px; overflow-wrap: anywhere; }
+.task-auth-recovery summary { cursor: pointer; }
+.serein-task-root .st-file-cache { display: inline-block; margin-inline-start: 10px; font-size: 12px; color: var(--st-muted); }

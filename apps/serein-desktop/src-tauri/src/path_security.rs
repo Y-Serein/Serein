@@ -18,14 +18,36 @@ pub fn ensure_supported_text_path(path: &str) -> Result<(), String> {
 pub fn ensure_supported_export_path(path: &str, format: &str) -> Result<(), String> {
     let file_path = Path::new(path);
     let Some(extension) = normalized_extension(file_path) else {
-        return Err("Export target must end with .html, .pdf or .docx.".to_string());
+        return Err("Export target needs a supported file extension.".to_string());
     };
 
     match (format, extension.as_str()) {
         ("html", "html" | "htm") => Ok(()),
         ("pdf", "pdf") => Ok(()),
         ("docx", "docx") => Ok(()),
+        ("svg", "svg") | ("png", "png") | ("xmind", "xmind") => Ok(()),
         _ => Err("Export target extension does not match the selected export format.".to_string()),
+    }
+}
+
+#[cfg(test)]
+mod export_path_tests {
+    use super::ensure_supported_export_path;
+
+    #[test]
+    fn accepts_matching_document_and_mindmap_formats() {
+        for format in ["html", "pdf", "docx", "svg", "png", "xmind"] {
+            assert!(ensure_supported_export_path(&format!("sample.{format}"), format).is_ok());
+        }
+        assert!(ensure_supported_export_path("sample.PNG", "png").is_ok());
+        assert!(ensure_supported_export_path("sample.htm", "html").is_ok());
+    }
+
+    #[test]
+    fn rejects_mismatched_or_unsupported_targets() {
+        for (path, format) in [("note.md", "svg"), ("sample.exe", "png"), ("sample", "pdf"), ("sample.svg", "xmind"), ("sample.svg", "unknown")] {
+            assert!(ensure_supported_export_path(path, format).is_err());
+        }
     }
 }
 

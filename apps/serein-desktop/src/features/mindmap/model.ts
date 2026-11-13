@@ -1,3 +1,7 @@
+import { xmindMetadata, xmindTopicAnchor } from "./xmindMetadata.js";
+import { markdownLanguage } from "@codemirror/lang-markdown";
+import { closingMarkdownFence } from "../../shared/markdown.js";
+import { directMindmapFence, type MindmapCodePreview } from "./codePreview.js";
 export type MindmapStructureNodeKind = "root" | "heading" | "list";
 export type MindmapContentNodeKind = "paragraph" | "quote" | "code" | "table" | "image";
 export type MindmapNodeKind = MindmapStructureNodeKind | MindmapContentNodeKind;
@@ -37,6 +41,7 @@ export type MarkdownMindmapNode = {
   taskChecked?: boolean | null;
   rootSource?: MindmapRootSource;
   sourceMarkdown?: string;
+  codePreview?: MindmapCodePreview;
 };
 
 export type MarkdownMindmap = {
@@ -60,7 +65,9 @@ export type MindmapMutation = {
     | "mindmap.move"
     | "mindmap.delete"
     | "mindmap.body"
-    | "mindmap.task";
+    | "mindmap.task"
+    | "mindmap.summary"
+    | "mindmap.relation";
 };
 
 export type MindmapMutationResult =
@@ -158,24 +165,23 @@ function frontmatterTitle(lines: SourceLine[], boundary: ReturnType<typeof front
   return null;
 }
 
-function tokenizeMarkdown(lines: SourceLine[], boundary: ReturnType<typeof frontmatterBoundary>) {
+function tokenizeMarkdown(lines: SourceLine[], boundary: ReturnType<typeof frontmatterBoundary>, markdown: string) {
   const tokens: StructureToken[] = [];
-  let fence: { marker: "`" | "~"; length: number } | null = null;
+  const codeRanges: { from: number; to: number }[] = [];
+  markdownLanguage.parser.parse(markdown).iterate({ enter(node) {
+    if (node.name === "FencedCode" || node.name === "CodeBlock") {
+      codeRanges.push({ from: node.from, to: node.to });
+      return false;
+    }
+  } });
+  let codeIndex = 0;
 
   for (const line of lines) {
     if (boundary.start >= 0 && line.index >= boundary.start && line.index <= boundary.end) continue;
 
-    if (fence) {
-      const close = line.text.match(/^ {0,3}([`~]+)\s*$/);
-      if (close && close[1][0] === fence.marker && close[1].length >= fence.length) fence = null;
-      continue;
-    }
-
-    const opener = line.text.match(/^ {0,3}([`~]{3,})(.*)$/);
-    if (opener) {
-      fence = { marker: opener[1][0] as "`" | "~", length: opener[1].length };
-      continue;
-    }
+    while (codeIndex < codeRanges.length && codeRanges[codeIndex].to <= line.from) codeIndex += 1;
+    const code = codeRanges[codeIndex];
+    if (code && code.from <= line.to && code.to > line.from) continue;
 
     const heading = line.text.match(/^( {0,3})(#{1,6})[ \t]+(.+?)\s*#*\s*$/);
     if (heading) {
@@ -299,15 +305,16 @@ function bodyBlockNodes(
 
     let kind: MindmapContentNodeKind = "paragraph";
     let lastIndex = index;
-    const opener = line.text.match(/^ {0,3}([`~]{3,})(.*)$/);
+    let codeClosed = false;
+    const opener = directMindmapFence(line.text);
     if (opener) {
       kind = "code";
-      const marker = opener[1][0];
-      const markerLength = opener[1].length;
       while (lastIndex + 1 < lines.length) {
         lastIndex += 1;
-        const close = lines[lastIndex].text.match(/^ {0,3}([`~]+)\s*$/);
-        if (close && close[1][0] === marker && close[1].length >= markerLength) break;
+        if (/^ {0,3}(?:`|~)/.test(lines[lastIndex].text) && closingMarkdownFence(lines[lastIndex].text, opener)) {
+          codeClosed = true;
+          break;
+        }
       }
     } else if (tableStartsAt(index)) {
       kind = "table";
@@ -322,7 +329,7 @@ function bodyBlockNodes(
       while (lastIndex + 1 < lines.length) {
         const next = lines[lastIndex + 1];
         if (!next.text.trim()
-          || /^ {0,3}[`~]{3,}/.test(next.text)
+          || directMindmapFence(next.text)
           || /^\s*>/.test(next.text)
           || /^\s*!\[[^\]]*\]\([^\n)]+\)\s*$/.test(next.text)
           || tableStartsAt(lastIndex + 1)) break;
@@ -331,7 +338,7 @@ function bodyBlockNodes(
     }
 
     const blockFrom = line.from;
-    const blockTo = Math.min(bodyTo, lines[lastIndex].to);
+    const blockTo = opener && !codeClosed ? bodyTo : Math.min(bodyTo, lines[lastIndex].to);
     const sourceMarkdown = markdown.slice(blockFrom, blockTo);
     const text = plainBlockText(kind, sourceMarkdown) || kind;
     nodes.push({
@@ -384,7 +391,7 @@ export function isMindmapStructureNode(node: MarkdownMindmapNode): node is Markd
 export function parseMarkdownMindmap(markdown: string, fallbackTitle = "Untitled"): MarkdownMindmap {
   const lines = sourceLines(markdown);
   const boundary = frontmatterBoundary(lines);
-  const tokens = tokenizeMarkdown(lines, boundary);
+  const tokens = tokenizeMarkdown(lines, boundary, markdown);
   const yamlTitle = frontmatterTitle(lines, boundary);
   const firstH1 = yamlTitle ? null : tokens.find((token) => token.kind === "heading" && token.headingLevel === 1) ?? null;
   const rootSource: MindmapRootSource = yamlTitle?.source ?? (firstH1
@@ -485,8 +492,40 @@ function mutation(changes: MindmapTextChange[], userEvent: MindmapMutation["user
   return { ok: true, mutation: { changes: [...changes].sort((left, right) => left.from - right.from), userEvent } };
 }
 
+export function insertedMindmapLineFrom(changes: MindmapTextChange[]) {
+  const insertion = changes.find((change) => change.from === change.to && change.insert.length > 0);
+  if (!insertion) return null;
+  const previousDelta = changes.reduce((delta, change) => (
+    change !== insertion && change.to <= insertion.from
+      ? delta + change.insert.length - (change.to - change.from)
+      : delta
+  ), 0);
+  return insertion.from + previousDelta + (insertion.insert.startsWith("\n") ? 1 : 0);
+}
+
 function normalizeNodeText(value: string) {
   return value.replace(/\s*\r?\n\s*/g, " ").trim() || "Untitled";
+}
+
+export function mindmapHeadingSlug(text: string) {
+  return text.toLocaleLowerCase()
+    .replace(/[-_]+/g, " ")
+    .replace(/[^\p{L}\p{N}\s-]/gu, "")
+    .trim()
+    .replace(/\s+/g, "-");
+}
+
+export function uniqueMindmapHeadingTarget(map: MarkdownMindmap, targetId: string) {
+  const target = map.nodeById.get(targetId);
+  const importedId = target && xmindMetadata(target.bodyMarkdown)?.id;
+  if (importedId) return xmindTopicAnchor(importedId);
+  if (!target || (target.kind !== "heading" && !(target.kind === "root" && target.rootSource?.kind === "heading"))) return null;
+  const slug = mindmapHeadingSlug(target.text);
+  if (!slug) return null;
+  const matches = map.nodes.filter((node) => (
+    node.kind === "heading" || (node.kind === "root" && node.rootSource?.kind === "heading")
+  ) && mindmapHeadingSlug(node.text) === slug);
+  return matches.length === 1 ? slug : null;
 }
 
 function yamlString(value: string) {
@@ -496,7 +535,8 @@ function yamlString(value: string) {
 function insertionText(markdown: string, at: number, line: string) {
   const before = at > 0 ? markdown[at - 1] : "";
   const after = at < markdown.length ? markdown[at] : "";
-  return `${before && before !== "\n" ? "\n" : ""}${line}\n${after && after !== "\n" ? "\n" : ""}`;
+  const newline = markdown.includes("\r\n") ? "\r\n" : "\n";
+  return `${before && before !== "\n" ? newline : ""}${line}${newline}${after && after !== "\n" ? newline : ""}`;
 }
 
 export function renameMindmapNode(map: MarkdownMindmap, nodeId: string, value: string): MindmapMutationResult {
@@ -523,6 +563,48 @@ export function updateMindmapNodeBody(map: MarkdownMindmap, nodeId: string, body
   if (!node) return { ok: false, reason: "stale" };
   if (!isMindmapStructureNode(node)) return { ok: false, reason: "invalid-target" };
   return mutation([{ from: node.bodyFrom, to: node.bodyTo, insert: body }], "mindmap.body");
+}
+
+export function setMindmapSummary(map: MarkdownMindmap, nodeId: string, value: string): MindmapMutationResult {
+  const node = map.nodeById.get(nodeId);
+  if (!node || (node.kind !== "root" && node.kind !== "heading")) return { ok: false, reason: "invalid-target" };
+  const summary = value.replace(/\s*\r?\n\s*/g, " ").trim();
+  const existing = /^([ \t]*>[ \t]*\[!summary\][ \t]*)([^\r\n]*)(\r?)$/im.exec(node.bodyMarkdown);
+  if (existing && existing.index !== undefined) {
+    const from = node.bodyFrom + existing.index;
+    const to = from + existing[0].length;
+    return mutation([{ from, to, insert: summary ? `> [!summary] ${summary}${existing[3]}` : "" }], "mindmap.summary");
+  }
+  if (!summary) return { ok: false, reason: "invalid-target" };
+  return mutation([{
+    from: node.bodyTo,
+    to: node.bodyTo,
+    insert: insertionText(map.markdown, node.bodyTo, `> [!summary] ${summary}`),
+  }], "mindmap.summary");
+}
+
+export function addMindmapRelationship(map: MarkdownMindmap, fromId: string, targetId: string): MindmapMutationResult {
+  const source = map.nodeById.get(fromId);
+  const target = map.nodeById.get(targetId);
+  if (!source || !target || fromId === targetId || (source.kind !== "root" && source.kind !== "heading")) {
+    return { ok: false, reason: "invalid-target" };
+  }
+  const slug = uniqueMindmapHeadingTarget(map, targetId);
+  if (!slug) return { ok: false, reason: "invalid-target" };
+  const label = target.text.replace(/[\[\]]/g, "").trim() || slug;
+  return mutation([{
+    from: source.bodyTo,
+    to: source.bodyTo,
+    insert: insertionText(map.markdown, source.bodyTo, `[${label}](#${encodeURIComponent(slug)})`),
+  }], "mindmap.relation");
+}
+
+export function removeMindmapRelationship(map: MarkdownMindmap, from: number, to: number): MindmapMutationResult {
+  const source = map.markdown.slice(from, to);
+  if (from < 0 || to > map.markdown.length || !/^\[[^\]\n]+\]\(<?#[^)>\n]+>?\)$/.test(source)) {
+    return { ok: false, reason: "invalid-target" };
+  }
+  return mutation([{ from, to, insert: "" }], "mindmap.relation");
 }
 
 export function updateMindmapNodeContent(map: MarkdownMindmap, nodeId: string, source: string): MindmapMutationResult {
@@ -646,6 +728,36 @@ export function moveMindmapNodeAsChild(map: MarkdownMindmap, nodeId: string, tar
     source = adjustListIndent(source, desiredIndent - (node.listIndent ?? 0));
   }
   return movedSliceChanges(map, node, target.subtreeTo, source);
+}
+
+function moveMindmapNodeBeside(
+  map: MarkdownMindmap,
+  nodeId: string,
+  targetId: string,
+  position: "before" | "after",
+): MindmapMutationResult {
+  const node = map.nodeById.get(nodeId);
+  const target = map.nodeById.get(targetId);
+  if (!node || !target) return { ok: false, reason: "stale" };
+  if (!isMindmapStructureNode(node) || !isMindmapStructureNode(target)
+    || node.kind === "root" || target.kind === "root"
+    || node.id === target.id || node.parentId !== target.parentId
+    || node.kind !== target.kind
+    || (node.kind === "heading" && node.headingLevel !== target.headingLevel)
+    || (node.kind === "list" && node.listIndent !== target.listIndent)) {
+    return { ok: false, reason: "invalid-target" };
+  }
+  const targetAt = position === "before" ? target.lineFrom : target.subtreeTo;
+  if (targetAt === node.lineFrom || targetAt === node.subtreeTo) return { ok: false, reason: "invalid-target" };
+  return movedSliceChanges(map, node, targetAt, map.markdown.slice(node.lineFrom, node.subtreeTo));
+}
+
+export function moveMindmapNodeBefore(map: MarkdownMindmap, nodeId: string, targetId: string): MindmapMutationResult {
+  return moveMindmapNodeBeside(map, nodeId, targetId, "before");
+}
+
+export function moveMindmapNodeAfter(map: MarkdownMindmap, nodeId: string, targetId: string): MindmapMutationResult {
+  return moveMindmapNodeBeside(map, nodeId, targetId, "after");
 }
 
 function siblingContext(map: MarkdownMindmap, node: MarkdownMindmapNode) {

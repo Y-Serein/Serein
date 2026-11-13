@@ -5,6 +5,7 @@ import {
 } from "../shared/math.js";
 import { isMarkdownTableDelimiterCell } from "../shared/markdown.js";
 import type { RenderedMermaidBlock } from "../shared/mermaid.js";
+import { removeXmindMetadata } from "../features/mindmap/xmindMetadata.js";
 import {
   normalizeLatexDocumentForExport,
   parseLatexExportStructure,
@@ -61,7 +62,7 @@ export function renderMarkdownBody(
   mermaidBlocks: RenderedMermaidBlock[] = [],
 ) {
   const macroDefinitions = extractLatexMathMacroDefinitions(markdown);
-  const normalizedMarkdown = normalizeLatexDocumentForExport(markdown);
+  const normalizedMarkdown = normalizeLatexDocumentForExport(removeXmindMetadata(markdown));
   const protectedMath = protectMarkdownMath(normalizedMarkdown, macroDefinitions);
   return renderProtectedMarkdownBody(protectedMath.markdown, imageMap, protectedMath.spans, {
     mermaidBlocks,

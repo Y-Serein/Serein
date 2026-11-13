@@ -1,0 +1,322 @@
+.cloud-settings {
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.cloud-settings-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+}
+.cloud-settings-row > div {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+.cloud-settings-row strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.cloud-settings-row span,
+.cloud-help,
+.cloud-intro {
+  font-size: 12px;
+  line-height: 1.65;
+  color: color-mix(in srgb, var(--muted) 65%, var(--ink));
+}
+.cloud-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(25 29 27 / 30%);
+}
+.cloud-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(590px, 100%);
+  max-height: min(720px, calc(100dvh - 48px));
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 24px 72px rgb(0 0 0 / 16%);
+  overflow: hidden;
+}
+.cloud-dialog-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+.cloud-dialog h2 {
+  margin: 0;
+  flex: 1;
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+.cloud-dialog h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.cloud-account-symbol {
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+}
+.cloud-dialog-content {
+  padding: 20px 22px;
+  overflow: auto;
+  min-height: 0;
+}
+.cloud-intro {
+  margin: 0 0 20px;
+  max-width: 42em;
+}
+.cloud-field {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 18px;
+  font-size: 13px;
+}
+.cloud-dialog input,
+.cloud-dialog select {
+  min-height: 36px;
+  min-width: 0;
+  padding: 7px 10px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper, var(--panel));
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.cloud-dialog input:focus-visible,
+.cloud-dialog select:focus-visible,
+.cloud-captcha-image:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.cloud-dialog input[readonly] {
+  color: color-mix(in srgb, var(--muted) 65%, var(--ink));
+}
+.cloud-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.cloud-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 22px;
+  border-top: 1px solid var(--line);
+  flex-shrink: 0;
+}
+.cloud-dialog-footer > span {
+  font-size: 11px;
+  color: color-mix(in srgb, var(--muted) 65%, var(--ink));
+  line-height: 1.6;
+}
+.cloud-error {
+  margin: 10px 0;
+  color: color-mix(in srgb, var(--danger, #ad3d32) 60%, var(--ink));
+  font-size: 12px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.cloud-help {
+  margin: 10px 0;
+}
+.cloud-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.cloud-line > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.cloud-account-email {
+  font-size: 12px;
+  color: color-mix(in srgb, var(--muted) 65%, var(--ink));
+  overflow-wrap: anywhere;
+}
+.cloud-captcha {
+  width: min(100%, 350px);
+  margin: 0 auto;
+}
+.cloud-captcha-prompt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  font-size: 12px;
+}
+.cloud-captcha-prompt img {
+  height: 30px;
+  max-width: 180px;
+  object-fit: contain;
+  background: white;
+}
+.cloud-captcha-image {
+  display: block;
+  position: relative;
+  padding: 0;
+  width: 100%;
+  aspect-ratio: 300 / 220;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: white;
+  cursor: crosshair;
+}
+.cloud-captcha-image > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.cloud-captcha-point {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--ink);
+  border: 1px solid var(--paper);
+  color: var(--paper);
+  font: 600 12px/1 sans-serif;
+  pointer-events: none;
+}
+.cloud-new-folder {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.cloud-new-folder input {
+  flex: 1;
+}
+.cloud-new-folder button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.cloud-folder-list {
+  display: grid;
+}
+.cloud-folder-row {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.cloud-folder-row > svg {
+  margin-top: 2px;
+  color: color-mix(in srgb, var(--muted) 65%, var(--ink));
+}
+.cloud-folder-detail {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+.cloud-folder-detail strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.cloud-folder-detail > span {
+  color: color-mix(in srgb, var(--muted) 65%, var(--ink));
+  font-size: 11px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.cloud-folder-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.cloud-folder-controls .ui-button {
+  font-size: 11px;
+}
+.cloud-inline-panel {
+  padding: 16px;
+  margin-top: 18px;
+  background: var(--paper-soft, var(--panel));
+  border-radius: 8px;
+}
+.cloud-path {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.cloud-member {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  font-size: 11px;
+}
+.cloud-member > :first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cloud-conflict {
+  flex: 1 0 100%;
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  background: var(--paper-soft, var(--panel));
+  border-radius: 6px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.cloud-conflict > span {
+  color: color-mix(in srgb, var(--muted) 65%, var(--ink));
+  line-height: 1.6;
+}
+@media (max-width: 600px) {
+  .cloud-dialog-backdrop {
+    padding: 12px;
+  }
+  .cloud-dialog {
+    max-height: calc(100dvh - 24px);
+  }
+  .cloud-dialog-header,
+  .cloud-dialog-content,
+  .cloud-dialog-footer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .cloud-dialog-footer {
+    flex-wrap: wrap;
+  }
+  .cloud-folder-controls {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+.cloud-login-methods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}

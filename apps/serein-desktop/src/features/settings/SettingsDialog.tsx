@@ -1,3 +1,4 @@
+import { CloudSettings } from "../cloud/CloudSettings";
 import { useEffect, useRef, useState } from "react";
 import {
   MAX_EDITOR_LEFT_GAP,
@@ -20,7 +21,8 @@ import {
   editorLatinFontOptions,
 } from "../../app/i18n";
 import type { AppLanguage, appText } from "../../app/i18n";
-import type { CloseButtonBehavior, EditorMode, ImagePathStyle, SaveFileExt, SettingsSection, ThemeStyle, UIDensity } from "../../app/types";
+import { normalizeEditorMeasure, readingPresets, readingPresetFor } from "../../settings/reading";
+import type { EditorListStyle, CloseButtonBehavior, EditorMode, ImagePathStyle, SaveFileExt, SettingsSection, ThemeStyle, UIDensity } from "../../app/types";
 import { shortcutFromEvent, type ShortcutEntry } from "../../command/shortcuts";
 import { normalizeDefaultNewNoteName } from "../../services/settings";
 import {
@@ -48,6 +50,11 @@ type SettingsDialogProps = {
   editorCjkFont: string;
   editorFontSize: number;
   editorLineHeight: number;
+  editorListStyle: EditorListStyle;
+  editorMeasure: number;
+  editorWidthMode: "adaptive" | "reading";
+  editorDecoration: boolean;
+  editorScrollMode: "direct" | "standard" | "soft";
   editorTabSize: number;
   uiScale: number;
   zoomWithWheel: boolean;
@@ -85,6 +92,11 @@ type SettingsDialogProps = {
   onEditorCjkFontChange: (value: string) => void;
   onEditorFontSizeChange: (value: number) => void;
   onEditorLineHeightChange: (value: number) => void;
+  onEditorListStyleChange: (value: EditorListStyle) => void;
+  onEditorMeasureChange: (value: number) => void;
+  onEditorWidthModeChange: (value: "adaptive" | "reading") => void;
+  onEditorDecorationChange: (value: boolean) => void;
+  onEditorScrollModeChange: (value: "direct" | "standard" | "soft") => void;
   onEditorTabSizeChange: (value: number) => void;
   onUiScaleChange: (value: number) => void;
   onZoomWithWheelChange: (value: boolean) => void;
@@ -129,6 +141,11 @@ export function SettingsDialog({
   editorCjkFont,
   editorFontSize,
   editorLineHeight,
+  editorListStyle,
+  editorMeasure,
+  editorWidthMode,
+  editorDecoration,
+  editorScrollMode,
   editorTabSize,
   uiScale,
   zoomWithWheel,
@@ -166,6 +183,11 @@ export function SettingsDialog({
   onEditorCjkFontChange,
   onEditorFontSizeChange,
   onEditorLineHeightChange,
+  onEditorListStyleChange,
+  onEditorMeasureChange,
+  onEditorWidthModeChange,
+  onEditorDecorationChange,
+  onEditorScrollModeChange,
   onEditorTabSizeChange,
   onUiScaleChange,
   onZoomWithWheelChange,
@@ -268,7 +290,7 @@ export function SettingsDialog({
           keepDialogFocusInside(dialogRef.current, event);
         }}
       >
-        <div className="settings-header">
+        <div className="settings-header" title={language === "zh-CN" ? "显示偏好即时应用；默认保存格式用于后续新建或另存为" : "Display preferences apply now; save format applies to new files and Save As"}>
           <h2>{t.settings.title}</h2>
           <Button variant="ghost" className="settings-close-button" onClick={requestClose} aria-label={t.settings.close}>×</Button>
         </div>
@@ -279,6 +301,7 @@ export function SettingsDialog({
               <button
                 key={settingsSection.id}
                 type="button"
+                aria-current={section === settingsSection.id ? "page" : undefined}
                 className={section === settingsSection.id ? "selected" : ""}
                 onClick={() => onSectionChange(settingsSection.id)}
               >
@@ -291,6 +314,7 @@ export function SettingsDialog({
             {section === "general" ? (
               <div className="settings-section">
                 <h3>{t.settings.general}</h3>
+                <CloudSettings language={language} />
                 <label className="settings-field">
                   <span>{t.settings.language}</span>
                   <select value={language} onChange={(event) => onLanguageChange(event.target.value as AppLanguage)}>
@@ -299,13 +323,7 @@ export function SettingsDialog({
                     ))}
                   </select>
                 </label>
-                <label className="settings-field">
-                  <span>{t.settings.defaultEditMode}</span>
-                  <select value={defaultEditorModeSetting} onChange={(event) => onDefaultEditorModeChange(event.target.value as EditorMode)}>
-                    <option value="plain">{t.modeNames.plain}</option>
-                    <option value="rich">{t.modeNames.rich}</option>
-                  </select>
-                </label>
+
                 <label className="settings-check">
                   <input type="checkbox" checked={restoreWorkspace} onChange={(event) => onRestoreWorkspaceChange(event.target.checked)} />
                   {t.settings.restoreLastVault}
@@ -328,6 +346,67 @@ export function SettingsDialog({
             {section === "editor" ? (
               <div className="settings-section">
                 <h3>{t.settings.editor}</h3>
+                <label className="settings-field">
+                  <span>{t.settings.defaultEditMode}</span>
+                  <select value={defaultEditorModeSetting} onChange={(event) => onDefaultEditorModeChange(event.target.value as EditorMode)}>
+                    <option value="plain">{t.modeNames.plain}</option>
+                    <option value="rich">{t.modeNames.rich}</option>
+                  </select>
+                </label>
+                <label className="settings-field">
+                  <span>{language === "zh-CN" ? "排版预设" : "Reading preset"}</span>
+                  <select value={readingPresetFor({ editorFontSize, editorLineHeight })} onChange={event => {
+                    const preset = readingPresets[event.target.value as keyof typeof readingPresets];
+                    if (!preset) return;
+                    onEditorFontSizeChange(preset.editorFontSize);
+                    onEditorLineHeightChange(preset.editorLineHeight);
+                  }}>
+                    <option value="custom">{language === "zh-CN" ? "自定义" : "Custom"}</option>
+                    <option value="comfortable">{language === "zh-CN" ? "舒适阅读" : "Comfortable"}</option>
+                    <option value="compact">{language === "zh-CN" ? "紧凑技术" : "Compact"}</option>
+                  </select>
+                </label>
+                <label className="settings-field">
+                  <span>{language === "zh-CN" ? "列表样式" : "List style"}</span>
+                  <select value={editorListStyle} onChange={event => onEditorListStyleChange(event.target.value as EditorListStyle)}>
+                    <option value="circles">{language === "zh-CN" ? "圆点层级 · ● ○ ▪" : "Nested circles · ● ○ ▪"}</option>
+                    <option value="squares">{language === "zh-CN" ? "方块 · ▪" : "Squares · ▪"}</option>
+                    <option value="source">{language === "zh-CN" ? "原文标记 · - + *" : "Source markers · - + *"}</option>
+                  </select>
+                </label>
+                <label className="settings-field">
+                  <span>{language === "zh-CN" ? "正文行宽" : "Reading width"}</span>
+                  <select value={editorWidthMode === "adaptive" ? "adaptive" : editorMeasure || 42} onChange={event => {
+                    const adaptive = event.target.value === "adaptive";
+                    onEditorWidthModeChange(adaptive ? "adaptive" : "reading");
+                    if (!adaptive) onEditorMeasureChange(normalizeEditorMeasure(Number(event.target.value)));
+                  }}>
+                    <option value="adaptive">{language === "zh-CN" ? "自适应窗口" : "Adaptive window width"}</option>
+                    {[32, 36, 42, 50, 60, editorMeasure || 42].filter((value, index, values) => values.indexOf(value) === index).map(value =>
+                      <option key={value} value={value}>{value ? `${value} em` : language === "zh-CN" ? "随窗口" : "Window width"}</option>)}
+                  </select>
+                </label>
+                <label className="settings-check">
+                  <input type="checkbox" checked={editorDecoration} onChange={event => onEditorDecorationChange(event.target.checked)} />
+                  {language === "zh-CN" ? "显示编辑区主题纹饰" : "Show editor theme ornament"}
+                </label>
+                <label className="settings-field">
+                  <span>{language === "zh-CN" ? "滚动手感" : "Scrolling"}</span>
+                  <select value={editorScrollMode} onChange={event => onEditorScrollModeChange(event.target.value as "direct" | "standard" | "soft")}>
+                    <option value="direct">{language === "zh-CN" ? "直接" : "Direct"}</option>
+                    <option value="standard">{language === "zh-CN" ? "标准" : "Standard"}</option>
+                    <option value="soft">{language === "zh-CN" ? "柔和" : "Soft"}</option>
+                  </select>
+                </label>
+                <p className="settings-hint">{language === "zh-CN" ? "标准和柔和启用滚动缓动；直接保留原生手感。" : "Standard and Soft ease scrolling; Direct keeps native scrolling."}</p>
+                <section className="reading-preview" data-list-style={editorListStyle} aria-label={language === "zh-CN" ? "排版预览" : "Typography preview"}
+                  style={{ fontSize: `${editorFontSize}px`, lineHeight: editorLineHeight,
+                    fontFamily: `"${editorLatinFont}", "${editorCjkFont}", sans-serif` }}>
+                  <strong>{language === "zh-CN" ? "让内容有清楚的层次" : "A clear place for every thought"}</strong>
+                  <p>{language === "zh-CN" ? "文字、留白与层级，让长时间阅读更从容。" : "Type, space and structure make room for focused reading."}</p>
+                  <ul><li>{language === "zh-CN" ? "项目笔记" : "Project notes"}<ul><li>{language === "zh-CN" ? "计划与进展" : "Plans and progress"}<ul><li>Markdown · 2026</li></ul></li></ul></li></ul>
+                  <code>const notes = ["想法", "next step"];</code>
+                </section>
                 <label className="settings-field">
                   <span>{t.settings.englishFont}</span>
                   <select value={editorLatinFont} onChange={(event) => onEditorLatinFontChange(event.target.value)}>
@@ -376,7 +455,7 @@ export function SettingsDialog({
                   <input type="checkbox" checked={showEditorStatusOverlay} onChange={(event) => onShowEditorStatusOverlayChange(event.target.checked)} />
                   {t.settings.showEditorStatusOverlay}
                 </label>
-                <label className="settings-field">
+                <label className="settings-field settings-field-group-start">
                   <span>{t.settings.layoutLeftGap}</span>
                   <input type="number" min={MIN_EDITOR_LEFT_GAP} max={MAX_EDITOR_LEFT_GAP} value={editorLeftGap} onChange={(event) => onEditorLeftGapChange(Number(event.target.value))} />
                 </label>
@@ -427,24 +506,9 @@ export function SettingsDialog({
             {section === "markdown" ? (
               <div className="settings-section">
                 <h3>{t.settings.markdown}</h3>
-                <label className="settings-field">
-                  <span>{t.settings.defaultEditMode}</span>
-                  <select value={defaultEditorModeSetting} onChange={(event) => onDefaultEditorModeChange(event.target.value as EditorMode)}>
-                    <option value="plain">{t.modeNames.plain}</option>
-                    <option value="rich">{t.modeNames.rich}</option>
-                  </select>
-                </label>
-                <label className="settings-field">
-                  <span>{t.settings.defaultSaveFormat}</span>
-                  <select value={defaultSaveExt} onChange={(event) => onDefaultSaveExtChange(event.target.value as SaveFileExt)}>
-                    <option value="md">.md</option>
-                    <option value="txt">.txt</option>
-                  </select>
-                </label>
-                <label className="settings-check">
-                  <input type="checkbox" checked={normalizeWindowsImagePaths} onChange={(event) => onNormalizeWindowsImagePathsChange(event.target.checked)} />
-                  {t.settings.normalizeWindowsImagePaths}
-                </label>
+
+
+
                 <label className="settings-check">
                   <input type="checkbox" checked={tagFeaturesEnabled} onChange={(event) => onTagFeaturesEnabledChange(event.target.checked)} />
                   {t.settings.tagFeaturesEnabled}
@@ -618,6 +682,11 @@ export function resetEditorLayoutDefaults() {
     editorCjkFont: defaultSettings.editorCjkFont,
     editorFontSize: defaultSettings.editorFontSize,
     editorLineHeight: defaultSettings.editorLineHeight,
+    editorListStyle: defaultSettings.editorListStyle,
+    editorMeasure: defaultSettings.editorMeasure,
+    editorWidthMode: defaultSettings.editorWidthMode,
+    editorDecoration: defaultSettings.editorDecoration,
+    editorScrollMode: defaultSettings.editorScrollMode,
     editorTabSize: defaultSettings.editorTabSize,
     editorLeftGap: defaultSettings.editorLeftGap,
     uiScale: defaultSettings.uiScale,

@@ -1,3 +1,4 @@
+import { markdownLanguage } from "@codemirror/lang-markdown";
 import type { SaveFileExt } from "../app/types";
 
 export type OutlineItem = { level: 1 | 2 | 3 | 4 | 5 | 6; text: string };
@@ -721,10 +722,23 @@ export function getHeadingOffsets(markdown: string) {
 }
 
 export function countDocumentText(markdown: string) {
-  const text = markdown
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/`[^`]*`/g, " ")
-    .replace(/[#>*_[\]()`~!-]/g, " ");
+  const body = markdown.slice(yamlFrontmatterBodyStart(markdown));
+  const hidden: Array<{ from: number; to: number }> = [];
+  markdownLanguage.parser.parse(body).iterate({ enter(node) {
+    if (["FencedCode", "CodeBlock", "InlineCode", "LinkReference", "Comment", "HTMLTag"].includes(node.name)
+      || (["URL", "LinkTitle", "LinkLabel"].includes(node.name) && ["Link", "Image"].includes(node.node.parent?.name ?? ""))) {
+      hidden.push({ from: node.from, to: node.to });
+      return false;
+    }
+  } });
+  let cursor = 0;
+  const parts: string[] = [];
+  for (const range of hidden) {
+    parts.push(body.slice(cursor, range.from), " ");
+    cursor = range.to;
+  }
+  parts.push(body.slice(cursor));
+  const text = parts.join("").replace(/[#>*_[\]()`~!-]/g, " ");
   const compactCharacters = text.match(/[\p{L}\p{N}]/gu)?.length ?? 0;
 
   const Segmenter = (Intl as typeof Intl & {
@@ -785,6 +799,24 @@ export function vaultFileNameCandidate(name: string, defaultExt: SaveFileExt, in
   return `${baseName} ${index + 1}${extension}`;
 }
 
+export function vaultFolderNameCandidate(name: string, index: number) {
+  return index <= 0 ? name : `${name} ${index + 1}`;
+}
+
+export type VaultEntryNameError = "empty" | "invalidCharacters" | "trailingCharacter" | "reservedName" | "hiddenFolder" | "unsupportedExtension";
+
+export function validateVaultEntryName(name: string, kind: "file" | "directory"): VaultEntryNameError | null {
+  if (!name.trim()) return "empty";
+  if (name !== name.trim() || /[. ]$/.test(name)) return "trailingCharacter";
+  if (name === "." || name === ".." || /[<>:"/\\|?*\u0000-\u001f]/.test(name)) return "invalidCharacters";
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) return "reservedName";
+  if (kind === "directory" && (name.startsWith(".") || [
+    "node_modules", "target", "build", "dist", "out", "install", "images", "logs", "tmp", "__pycache__", "venv",
+  ].includes(name))) return "hiddenFolder";
+  if (kind === "file" && !["md", "markdown", "txt"].includes(pathExtension(name))) return "unsupportedExtension";
+  return null;
+}
+
 export function joinVaultPath(directory: string, name: string) {
   const cleanName = name.trim();
   return directory ? `${directory}/${cleanName}` : cleanName;
@@ -806,10 +838,6 @@ export function parentVaultDir(relativePath: string) {
   const normalized = relativePath.replace(/\\/g, "/");
   const index = normalized.lastIndexOf("/");
   return index > -1 ? normalized.slice(0, index) : "";
-}
-
-export function vaultFolderNameCandidate(name: string, index: number) {
-  return index <= 0 ? name : `${name} ${index + 1}`;
 }
 
 export function rebaseVaultRelativePath(path: string, from: string, to: string) {

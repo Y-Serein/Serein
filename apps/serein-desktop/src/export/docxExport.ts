@@ -29,6 +29,7 @@ import {
   type MathSemanticNode,
 } from "../shared/math.js";
 import { isMarkdownTableDelimiterCell } from "../shared/markdown.js";
+import { removeXmindMetadata } from "../features/mindmap/xmindMetadata.js";
 import {
   normalizeImageSource,
   type ExportImageMap,
@@ -1159,7 +1160,7 @@ function markdownBlocks(
 
 export async function markdownToDocxBytes(markdown: string, options: DocxExportOptions) {
   const macroDefinitions = extractLatexMathMacroDefinitions(markdown);
-  const normalizedMarkdown = normalizeLatexDocumentForExport(markdown);
+  const normalizedMarkdown = normalizeLatexDocumentForExport(removeXmindMetadata(markdown));
   const spans = compileMathSpans(scanMarkdownMath(normalizedMarkdown), { macroDefinitions });
   const equationCatalog = buildEquationCatalog(spans);
   const state: ExportBuildState = {

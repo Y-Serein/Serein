@@ -6,7 +6,7 @@ use crate::{
         ImportedAsset, LocalAssetData, MarkdownFile, VaultDirectory, VaultIndexResponse,
         VaultInitResponse, VaultWorkspaceState, WorkingCopySnapshot,
     },
-    path_security::{ensure_supported_text_path, is_supported_text_path},
+    path_security::{ensure_supported_text_path, is_supported_text_path, normalized_extension},
     vault,
 };
 use std::{
@@ -22,10 +22,31 @@ pub fn read_markdown_file(path: String) -> Result<MarkdownFile, String> {
 }
 
 #[tauri::command]
+pub fn read_xmind_file(path: String) -> Result<Vec<u8>, String> {
+    let file_path = Path::new(&path);
+    if normalized_extension(file_path).as_deref() != Some("xmind") {
+        return Err("Only .xmind files are supported by this importer.".to_string());
+    }
+    let metadata = fs::metadata(file_path).map_err(|error| format!("Failed to read XMind file metadata: {error}"))?;
+    if !metadata.is_file() || metadata.len() > 20 * 1024 * 1024 {
+        return Err("XMind file is not a regular file or exceeds the 20 MiB import limit.".to_string());
+    }
+    let bytes = fs::read(file_path).map_err(|error| format!("Failed to read XMind file: {error}"))?;
+    if bytes.len() > 20 * 1024 * 1024 {
+        return Err("XMind file exceeds the 20 MiB import limit.".to_string());
+    }
+    if !bytes.starts_with(b"PK") {
+        return Err("XMind file is not a ZIP workbook.".to_string());
+    }
+    Ok(bytes)
+}
+
+#[tauri::command]
 pub fn initial_open_file() -> Result<Option<String>, String> {
     for argument in std::env::args_os().skip(1) {
         let path = PathBuf::from(argument);
-        if !path.exists() || !path.is_file() || !is_supported_text_path(&path) {
+        if !path.exists() || !path.is_file()
+            || (!is_supported_text_path(&path) && normalized_extension(&path).as_deref() != Some("xmind")) {
             continue;
         }
 
@@ -33,7 +54,9 @@ pub fn initial_open_file() -> Result<Option<String>, String> {
         let Some(path_string) = resolved.to_str() else {
             return Err("Startup file path is not valid UTF-8.".to_string());
         };
-        ensure_supported_text_path(path_string)?;
+        if is_supported_text_path(&resolved) {
+            ensure_supported_text_path(path_string)?;
+        }
         return Ok(Some(path_string.to_string()));
     }
 

@@ -14,6 +14,7 @@ export {
   readWorkingCopy,
   readLocalAssetDataUrl,
   readMarkdownFile,
+  readXmindFile,
   readVaultDirectory,
   readVaultIndexFiles,
   searchVaultTagFiles,

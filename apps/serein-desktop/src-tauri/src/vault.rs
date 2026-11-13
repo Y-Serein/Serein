@@ -286,6 +286,7 @@ pub fn create_vault_entry(root: String, relative_path: String, kind: String) -> 
 }
 
 pub fn rename_vault_entry(root: String, relative_path: String, new_name: String) -> Result<String, String> {
+    let _mutation = crate::file_mutation::lock();
     if new_name.trim().is_empty()
         || new_name.contains('/')
         || new_name.contains('\\')
@@ -323,6 +324,7 @@ pub fn delete_vault_entry(
     relative_path: String,
     app_data_root: PathBuf,
 ) -> Result<(), String> {
+    let _mutation = crate::file_mutation::lock();
     if relative_path.trim().is_empty() {
         return Err("Cannot delete vault root.".to_string());
     }

@@ -1,20 +1,23 @@
 import type { VaultIndexedFile } from "../../../vault";
-import { splitYamlPropertyValue } from "../../../shared/markdown";
+import { splitYamlPropertyValue, splitYamlFrontmatter, yamlPropertyValues } from "../../../shared/markdown";
 import type { KnowledgeTextBundle } from "../types";
 
 type PropertiesPanelProps = {
   t: KnowledgeTextBundle;
   activeIndexedFile: VaultIndexedFile | null | undefined;
+  markdown?: string;
 };
 
 export function PropertiesPanel({
   t,
   activeIndexedFile,
+  markdown = "",
 }: PropertiesPanelProps) {
-  const properties = (activeIndexedFile?.properties ?? [])
+  const allProperties = activeIndexedFile?.properties ?? splitYamlFrontmatter(markdown)?.properties ?? [];
+  const properties = allProperties
     .filter((property) => !["tags", "aliases"].includes(property.key.toLowerCase()));
-  const aliases = activeIndexedFile?.aliases ?? [];
-  const tags = activeIndexedFile?.tags ?? [];
+  const aliases = activeIndexedFile?.aliases ?? yamlPropertyValues(allProperties, "aliases");
+  const tags = activeIndexedFile?.tags ?? yamlPropertyValues(allProperties, "tags");
 
   return (
     <div className="knowledge-section properties-panel" role="tabpanel">

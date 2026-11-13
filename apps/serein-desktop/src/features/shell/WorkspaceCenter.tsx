@@ -1,10 +1,15 @@
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
-import { FileText, GitBranch, X } from "lucide-react";
+import { FileText, GitBranch, Code2, PanelRight, X } from "lucide-react";
+import type { DocumentViewMode } from "../../app/types";
 import { pathFileName } from "../../shared/markdown";
 import { IconButton, cx } from "../../shared/ui";
 
 type WorkspaceCenterProps = {
   title: string;
+  viewMode: DocumentViewMode;
+  modeLabels: Record<DocumentViewMode, string>;
+  onModeChange: (mode: DocumentViewMode) => void;
+  documentProperties: ReactNode;
   filePath: string | null;
   dirty: boolean;
   children: ReactNode;
@@ -29,6 +34,10 @@ function activateTabOnKeyboard(event: ReactKeyboardEvent<HTMLElement>, action: (
 
 export function WorkspaceCenter({
   title,
+  viewMode,
+  modeLabels,
+  onModeChange,
+  documentProperties,
   filePath,
   dirty,
   children,
@@ -44,6 +53,10 @@ export function WorkspaceCenter({
   onGraphResizePointerDown,
   onFileContextMenu,
 }: WorkspaceCenterProps) {
+  const nextMode: DocumentViewMode = viewMode === "rich" ? "plain" : viewMode === "plain" ? "mindmap" : "rich";
+  const modeControl = <div className="editor-mode-control"><IconButton className="editor-mode-button"
+    icon={viewMode === "rich" ? <PanelRight size={16} /> : viewMode === "plain" ? <Code2 size={16} /> : <GitBranch size={16} />}
+    label={`${modeLabels[viewMode]} → ${modeLabels[nextMode]}`} onClick={() => onModeChange(nextMode)} /></div>;
   if (graphOpen) {
     return (
       <section
@@ -94,7 +107,8 @@ export function WorkspaceCenter({
               }}
             />
           </div>
-        </header>
+            <div className="workspace-header-properties">{documentProperties}</div>
+      </header>
         <div className="workspace-pane markdown-pane">
           <header className="workspace-tabbar" role="tablist" aria-label="Document view">
             <div
@@ -119,9 +133,11 @@ export function WorkspaceCenter({
                 }}
               />
             </div>
+            <div className="workspace-header-properties">{documentProperties}</div>
           </header>
           <div className="workspace-leaf markdown-leaf">
             {children}
+            {modeControl}
             {editorStatus}
           </div>
         </div>
@@ -186,9 +202,11 @@ export function WorkspaceCenter({
             }}
           />
         </div>
+        <div className="workspace-header-properties">{documentProperties}</div>
       </header>
       <div className="workspace-leaf markdown-leaf">
         {children}
+        {modeControl}
         {editorStatus}
       </div>
     </section>

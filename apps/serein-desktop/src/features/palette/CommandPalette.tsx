@@ -16,6 +16,8 @@ type PaletteMode = "quickOpen" | "command";
 
 type CommandPaletteProps = {
   open: boolean;
+  english?: boolean;
+  shortcutForCommand?: (id: string) => string;
   mode: PaletteMode;
   title: string;
   placeholder: string;
@@ -50,6 +52,8 @@ function protectTextInputShortcut(event: ReactKeyboardEvent<HTMLInputElement>) {
 
 export function CommandPalette({
   open,
+  english = false,
+  shortcutForCommand,
   mode,
   title,
   placeholder,
@@ -67,6 +71,11 @@ export function CommandPalette({
   onRunCommand,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState(0);
+  const [retry, setRetry] = useState(0);
+  const [searchError, setSearchError] = useState<{ query: string; index: VaultIndex | null } | null>(null);
+  const [fileResultOwner, setFileResultOwner] = useState<{ query: string; index: VaultIndex | null } | null>(null);
+  const [tagResultOwner, setTagResultOwner] = useState<{ query: string; index: VaultIndex | null } | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const dialogRef = useRef<HTMLElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -85,6 +94,9 @@ export function CommandPalette({
     }
     restoreFocusOnCloseRef.current = false;
     setQuery("");
+    setFileResultOwner(null);
+    setTagResultOwner(null);
+    setSearchError(null);
     const frame = window.requestAnimationFrame(() => inputRef.current?.focus());
     return () => window.cancelAnimationFrame(frame);
   }, [open, mode]);
@@ -111,9 +123,11 @@ export function CommandPalette({
     })) ?? [];
   }, [mode, vaultIndex]);
   const cleanQuickOpenQuery = query.trim();
-  const effectiveFileResults = cleanQuickOpenQuery
-    ? fileResults.length ? fileResults : tagFileResults
-    : defaultFileResults;
+  const currentFiles = fileResultOwner?.query === cleanQuickOpenQuery && fileResultOwner.index === vaultIndex ? fileResults : [];
+  const currentTags = tagResultOwner?.query === cleanQuickOpenQuery && tagResultOwner.index === vaultIndex ? tagFileResults : [];
+  const effectiveFileResults = cleanQuickOpenQuery ? currentFiles.length ? currentFiles : currentTags : defaultFileResults;
+  const currentError = searchError?.query === cleanQuickOpenQuery && searchError.index === vaultIndex;
+  useEffect(() => { setSelected(0); }, [query, mode, vaultIndex]);
 
   useEffect(() => {
     if (
@@ -131,6 +145,7 @@ export function CommandPalette({
     const controller = new AbortController();
     let cancelled = false;
     setFileSearchLoading(true);
+    setSearchError(null);
     const timeoutId = window.setTimeout(() => {
       searchVaultIndexAsync(vaultIndex, query, {
         limit: 60,
@@ -140,12 +155,14 @@ export function CommandPalette({
       })
         .then((results) => {
           if (cancelled) return;
+          setFileResultOwner({ query: cleanQuickOpenQuery, index: vaultIndex });
           setFileResults(results);
         })
         .catch((error) => {
           if (cancelled || controller.signal.aborted) return;
           console.warn("Vault quick-open search failed", error);
           setFileResults([]);
+          setSearchError({ query: cleanQuickOpenQuery, index: vaultIndex });
         })
         .finally(() => {
           if (!cancelled) setFileSearchLoading(false);
@@ -158,6 +175,7 @@ export function CommandPalette({
       window.clearTimeout(timeoutId);
     };
   }, [
+    retry,
     activeIndexedFile,
     cleanQuickOpenQuery,
     mode,
@@ -199,7 +217,7 @@ export function CommandPalette({
       setTagSearchLoading(false);
       return;
     }
-    if (fileResults.length > 0) {
+    if (currentFiles.length > 0) {
       setTagFileResults([]);
       setTagSearchLoading(false);
       return;
@@ -213,21 +231,25 @@ export function CommandPalette({
       onSearchVaultTags(cleanQuery)
         .then((results) => {
           if (tagSearchRequestIdRef.current !== requestId) return;
+          setTagResultOwner({ query: cleanQuery, index: vaultIndex });
           setTagFileResults(results);
         })
         .catch((error) => {
           if (tagSearchRequestIdRef.current !== requestId) return;
           console.warn("Vault quick-open tag search failed", error);
           setTagFileResults([]);
+          setSearchError({ query: cleanQuery, index: vaultIndex });
         })
         .finally(() => {
           if (tagSearchRequestIdRef.current === requestId) setTagSearchLoading(false);
         });
     }, 280);
 
-    return () => window.clearTimeout(timeoutId);
+    return () => { tagSearchRequestIdRef.current += 1; window.clearTimeout(timeoutId); };
   }, [
-    fileResults.length,
+    currentFiles.length,
+    retry,
+    vaultIndex,
     mode,
     onSearchVaultTags,
     open,
@@ -248,6 +270,12 @@ export function CommandPalette({
       .sort((left, right) => left.label.localeCompare(right.label))
       .slice(0, 80);
   }, [commands, mode, query]);
+
+  const resultCount = mode === "quickOpen" ? effectiveFileResults.length : commandResults.length;
+  const selectedIndex = Math.min(selected, Math.max(0, resultCount - 1));
+  useEffect(() => {
+    dialogRef.current?.querySelector<HTMLElement>('.palette-item.primary')?.scrollIntoView({ block: "nearest" });
+  }, [selectedIndex, resultCount]);
 
   if (!open) return null;
 
@@ -285,26 +313,38 @@ export function CommandPalette({
             placeholder={placeholder}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
               if (protectTextInputShortcut(event)) return;
+              if ((event.key === "ArrowDown" || event.key === "ArrowUp") && resultCount) {
+                event.preventDefault();
+                setSelected(value => (value + (event.key === "ArrowDown" ? 1 : -1) + resultCount) % resultCount);
+                return;
+              }
               if (event.key === "Enter") {
                 event.preventDefault();
-                if (mode === "quickOpen" && effectiveFileResults[0]) {
-                  onOpenFile(effectiveFileResults[0].path);
+                if (mode === "quickOpen" && effectiveFileResults[selectedIndex]) {
+                  onOpenFile(effectiveFileResults[selectedIndex].path);
                 }
-                if (mode === "command" && commandResults[0]) {
-                  onRunCommand(commandResults[0].id);
+                if (mode === "command" && commandResults[selectedIndex]) {
+                  onRunCommand(commandResults[selectedIndex].id);
                 }
               }
             }}
           />
         </div>
+        {currentError ? <div className="palette-empty" role="alert">
+          <p>{english ? "Some search results could not be read. Your query is kept." : "部分搜索结果读取失败，已保留查询。"}</p>
+          <Button onClick={() => setRetry(value => value + 1)}>{english ? "Retry search" : "重新搜索"}</Button>
+        </div> : null}
         <div className="palette-results">
           {mode === "quickOpen" ? (
             effectiveFileResults.length ? effectiveFileResults.map((file, index) => (
               <button
                 key={file.path}
                 type="button"
-                className={cx("palette-item", index === 0 && "primary")}
+                className={cx("palette-item", index === selectedIndex && "primary")}
+                aria-current={index === selectedIndex ? "true" : undefined}
+                onFocus={() => setSelected(index)}
                 onClick={() => onOpenFile(file.path)}
               >
                 <FileText size={15} />
@@ -313,19 +353,21 @@ export function CommandPalette({
                   <small>{file.relativePath}</small>
                 </span>
               </button>
-            )) : <p className="palette-empty">{vaultIndexStatus === "indexing" || fileSearchLoading || tagSearchLoading ? indexingText : emptyText}</p>
+            )) : currentError ? null : <p className="palette-empty" role="status">{vaultIndexStatus === "indexing" || fileSearchLoading || tagSearchLoading ? indexingText : emptyText}</p>
           ) : (
             commandResults.length ? commandResults.map((command, index) => (
               <button
                 key={command.id}
                 type="button"
-                className={cx("palette-item", index === 0 && "primary")}
+                className={cx("palette-item", index === selectedIndex && "primary")}
+                aria-current={index === selectedIndex ? "true" : undefined}
+                onFocus={() => setSelected(index)}
                 onClick={() => onRunCommand(command.id)}
               >
                 <Command size={15} />
                 <span>
                   <strong>{command.label}</strong>
-                  <small>{command.id}</small>
+                  <small>{shortcutForCommand?.(command.id)}</small>
                 </span>
               </button>
             )) : <p className="palette-empty">{emptyText}</p>

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
-import { Pin, PinOff } from "lucide-react";
+import { Pin, PinOff, ChevronDown } from "lucide-react";
 import type { KnowledgePanelTab, VaultIndexStatus } from "../../app/store/appStore";
 import type { AppLanguage, appText } from "../../app/i18n";
 import type { Note } from "../../domain/model";
@@ -8,7 +8,7 @@ import type { VaultBacklink, VaultIndex, VaultIndexedFile, VaultLink, VaultUnlin
 import type { LocalGraph } from "../../vault";
 import { createGlobalGraph, listVaultTags } from "../../vault";
 import { normalizeFilePath } from "../../shared/markdown";
-import { Button, SegmentedTabs, cx } from "../../shared/ui";
+import { Button, SegmentedTabs, PopoverMenu, cx } from "../../shared/ui";
 import { BacklinksPanel } from "./panels/BacklinksPanel";
 import { GraphPanel } from "./panels/GraphPanel";
 import { OutgoingLinksPanel } from "./panels/OutgoingLinksPanel";
@@ -33,8 +33,6 @@ type KnowledgeRailProps = {
   activeUnresolvedLinks: VaultLink[];
   activeUnlinkedMentions: VaultUnlinkedMention[];
   localGraph: LocalGraph;
-  lineCount: number;
-  textStats: { words: number; characters: number };
   tagFeaturesEnabled: boolean;
   floatingPanelPosition?: { x: number; y: number };
   onTabChange: (tab: KnowledgePanelTab) => void;
@@ -62,8 +60,6 @@ export function KnowledgeRail({
   activeUnresolvedLinks,
   activeUnlinkedMentions,
   localGraph,
-  lineCount,
-  textStats,
   tagFeaturesEnabled,
   floatingPanelPosition,
   onTabChange,
@@ -74,6 +70,21 @@ export function KnowledgeRail({
   onCreateUnresolvedLink,
   onOpenAmbiguousLink,
 }: KnowledgeRailProps) {
+  const panelRef = useRef<HTMLElement>(null);
+  const [compactTabs, setCompactTabs] = useState(true);
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const observer = new ResizeObserver(entries => setCompactTabs(entries[0].contentRect.width < 420));
+    observer.observe(panel); return () => observer.disconnect();
+  }, []);
+  const tabs = [
+    { id: "backlinks" as const, label: t.knowledge.backlinks },
+    { id: "outgoing" as const, label: t.knowledge.outgoing },
+    { id: "properties" as const, label: t.knowledge.properties },
+    { id: "graph" as const, label: t.knowledge.graph },
+    ...(tagFeaturesEnabled ? [{ id: "tags" as const, label: t.knowledge.tags }] : []),
+  ];
   const [graphTag, setGraphTag] = useState("");
   const [graphIsolatedOnly, setGraphIsolatedOnly] = useState(false);
   const [graphShowUnresolved, setGraphShowUnresolved] = useState(true);
@@ -100,7 +111,7 @@ export function KnowledgeRail({
   const backlinkCount = activeBacklinks.length;
   const outgoingCount = activeResolvedLinks.length;
   const panel = (
-    <section className={cx("knowledge-panel", mode)}>
+    <section ref={panelRef} className={cx("knowledge-panel", mode)}>
       {mode === "floating" ? (
         <div
           className="floating-panel-titlebar"
@@ -112,19 +123,12 @@ export function KnowledgeRail({
         </div>
       ) : null}
 
-      <SegmentedTabs
-        className="knowledge-tabs"
-        label={t.knowledge.tabsAria}
-        value={tab}
-        items={[
-          { id: "backlinks", label: t.knowledge.backlinks },
-          { id: "outgoing", label: t.knowledge.outgoing },
-          { id: "properties", label: t.knowledge.properties },
-          { id: "graph", label: t.knowledge.graph },
-          ...(tagFeaturesEnabled ? [{ id: "tags" as const, label: t.knowledge.tags }] : []),
-        ]}
-        onChange={onTabChange}
-      />
+      {compactTabs ? <div className="knowledge-view-picker">
+        <PopoverMenu label={t.knowledge.tabsAria} trigger={<><span>{tabs.find(item => item.id === tab)?.label}</span><ChevronDown size={13} /></>}>
+          {close => <>{tabs.map(item => <button key={item.id} type="button" role="menuitemradio" aria-checked={tab === item.id}
+            onClick={() => { onTabChange(item.id); close(); }}><span>{item.label}</span><span aria-hidden="true">{tab === item.id ? '✓' : ''}</span></button>)}</>}
+        </PopoverMenu>
+      </div> : <SegmentedTabs className="knowledge-tabs" label={t.knowledge.tabsAria} value={tab} items={tabs} onChange={onTabChange} />}
       <div className="knowledge-toolbar">
         <div className="knowledge-summary" aria-label={t.knowledge.relationshipSummary(backlinkCount, outgoingCount)}>
           <span>{backlinkCount}</span>
@@ -132,18 +136,18 @@ export function KnowledgeRail({
           <span>{outgoingCount}</span>
           <small>{t.knowledge.outgoing}</small>
         </div>
-        <Button
+        {mode !== "floating" ? <Button
           className="panel-mode-button"
           variant="ghost"
-          icon={mode === "floating" ? <Pin size={14} /> : <PinOff size={14} />}
+          icon={<PinOff size={14} />}
           onClick={onToggleFloating}
         >
-          {mode === "floating" ? t.knowledge.dock : t.knowledge.float}
-        </Button>
+          {t.knowledge.float}
+        </Button> : null}
       </div>
 
       {vaultMode && indexMessages.length ? (
-        <div className="index-status">
+        <div className="index-status" role={vaultIndexStatus === "error" ? "alert" : "status"}>
           {indexMessages.map((message) => <span key={message}>{message}</span>)}
         </div>
       ) : null}
@@ -173,6 +177,7 @@ export function KnowledgeRail({
       {tab === "properties" ? (
         <PropertiesPanel
           t={t}
+          markdown={activeNote.markdown}
           activeIndexedFile={activeIndexedFile}
         />
       ) : null}
@@ -210,16 +215,16 @@ export function KnowledgeRail({
       ) : null}
 
       <footer className="note-metadata">
-        <strong title={activeNote.filePath ?? ""}>{activeNote.fileName ?? t.knowledge.unsavedNote}</strong>
-        <span>{activeNote.fileExt ? `.${activeNote.fileExt}` : "Markdown"}</span>
-        <span>{lineCount} {t.knowledge.lines}</span>
-        <span>{textStats.words} {t.knowledge.words}</span>
-        <span>{textStats.characters} {t.knowledge.characters}</span>
-        <span>{activeResolvedLinks.length}/{activeOutgoingLinks.length} {t.knowledge.links}</span>
-        {tagFeaturesEnabled ? (
-          <span>{activeIndexedFile?.tags.length ? activeIndexedFile.tags.map((tag) => `#${tag}`).join(", ") : t.knowledge.none}</span>
-        ) : null}
-        {currentPath ? null : <span>{t.knowledge.currentFileNotIndexed}</span>}
+        <details>
+          <summary title={activeNote.filePath ?? ""}>{activeNote.fileName ?? t.knowledge.unsavedNote}</summary>
+          <div className="note-details">
+            <span>{activeNote.filePath ?? t.knowledge.unsavedNote}</span>
+            <span>{activeNote.fileExt ? `.${activeNote.fileExt}` : "Markdown"}</span>
+            <span>{activeResolvedLinks.length}/{activeOutgoingLinks.length} {t.knowledge.links}</span>
+            {tagFeaturesEnabled && activeIndexedFile?.tags.length ? <span>{activeIndexedFile.tags.map(tag => `#${tag}`).join(', ')}</span> : null}
+            {!activeIndexedFile ? <span>{t.knowledge.currentFileNotIndexed}</span> : null}
+          </div>
+        </details>
       </footer>
     </section>
   );

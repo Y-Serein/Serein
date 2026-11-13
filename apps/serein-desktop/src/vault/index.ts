@@ -1,12 +1,15 @@
 import type { VaultIndexFileResponse, VaultIndexResponse } from "../app/types";
 import type { MarkdownProperty } from "../shared/markdown.js";
 import {
+  closingMarkdownFence,
   extractFirstLineTitle,
   extractMarkdownHeadings,
   normalizeFilePath,
+  openingMarkdownFence,
   parentVaultDir,
   pathFileName,
   pathExtension,
+  rebaseVaultRelativePath,
   stripExtension,
   splitYamlFrontmatter,
   yamlPropertyValues,
@@ -766,6 +769,131 @@ export function planVaultLinkRewrite(
   };
 }
 
+export function planVaultDirectoryLinkRewrite(
+  index: VaultIndex | null,
+  oldRelativePath: string,
+  newRelativePath: string,
+): VaultLinkRewritePlan {
+  const oldDirectory = normalizeVaultPath(oldRelativePath);
+  const newDirectory = normalizeVaultPath(newRelativePath);
+  const sources: VaultLinkRewriteSource[] = [];
+  if (index && oldDirectory && newDirectory) {
+    for (const file of index.files) {
+      const rewrite = rewriteVaultLinksForDirectoryMove(index, file.relativePath, file.content, oldDirectory, newDirectory);
+      if (!rewrite.replacements.length) continue;
+      sources.push({
+        sourcePath: file.path,
+        sourceRelativePath: file.relativePath,
+        sourceTitle: file.title,
+        replacements: rewrite.replacements,
+      });
+    }
+  }
+  return {
+    oldPath: index ? `${index.root}/${oldDirectory}` : oldDirectory,
+    oldRelativePath: oldDirectory,
+    newRelativePath: newDirectory,
+    sources,
+    replacementCount: sources.reduce((total, source) => total + source.replacements.length, 0),
+  };
+}
+
+export function rewriteVaultLinksForDirectoryMove(
+  index: VaultIndex | null,
+  sourceRelativePath: string,
+  markdown: string,
+  oldRelativePath: string,
+  newRelativePath: string,
+): { content: string; replacements: VaultLinkRewriteReplacement[] } {
+  if (!index) return { content: markdown, replacements: [] };
+  const oldDirectory = normalizeVaultPath(oldRelativePath);
+  const newDirectory = normalizeVaultPath(newRelativePath);
+  const sourcePath = normalizeVaultPath(sourceRelativePath);
+  const movedSourcePath = rebaseVaultRelativePath(sourcePath, oldDirectory, newDirectory);
+  const edits: Array<VaultLinkRewriteReplacement & { start: number; end: number; replacementText: string }> = [];
+
+  for (const link of extractRawLinks(markdown, sourcePath)) {
+    let newTarget: string;
+    if (link.kind === "markdown") {
+      const rawPath = stripTargetMeta(link.rawTarget);
+      const targetPath = localVaultTargetPath(sourcePath, rawPath);
+      if (targetPath === null) continue;
+      const movedTargetPath = rebaseVaultRelativePath(targetPath, oldDirectory, newDirectory);
+      if (sourcePath === movedSourcePath && targetPath === movedTargetPath) continue;
+      newTarget = replacementTargetForMovedMarkdownLink(link, movedSourcePath, movedTargetPath);
+    } else {
+      const resolution = resolveLinkTarget(link, index.candidateMap);
+      if (!resolution.file || !isDirectFileReference(link, resolution.file)) continue;
+      const targetPath = normalizeVaultPath(resolution.file.relativePath);
+      const movedTargetPath = rebaseVaultRelativePath(targetPath, oldDirectory, newDirectory);
+      if (targetPath === movedTargetPath) continue;
+      newTarget = replacementTargetForLink(link, movedTargetPath);
+    }
+    if (!newTarget || newTarget === link.targetText.trim()) continue;
+    edits.push({
+      kind: link.kind,
+      oldTarget: link.targetText.trim(),
+      newTarget,
+      line: link.sourceLine,
+      snippet: link.sourceSnippet,
+      start: link.kind === "wiki" ? link.linkStart : link.targetStart,
+      end: link.kind === "wiki" ? link.linkEnd : link.targetEnd,
+      replacementText: link.kind === "wiki"
+        ? `${link.embedded ? "!" : ""}[[${newTarget}${link.wikiAliasSuffix}]]`
+        : newTarget,
+    });
+  }
+
+  if (!edits.length) return { content: markdown, replacements: [] };
+  const content = [...edits]
+    .sort((left, right) => right.start - left.start)
+    .reduce((nextContent, edit) => (
+      `${nextContent.slice(0, edit.start)}${edit.replacementText}${nextContent.slice(edit.end)}`
+    ), markdown);
+  return {
+    content,
+    replacements: edits.map(({ start: _start, end: _end, replacementText: _replacementText, ...edit }) => edit),
+  };
+}
+
+function localVaultTargetPath(sourceRelativePath: string, rawPath: string): string | null {
+  if (!rawPath || rawPath.startsWith("/")) return null;
+  const parts = normalizeVaultPath(parentVaultDir(sourceRelativePath)).split("/").filter(Boolean);
+  for (const part of rawPath.replace(/\\/g, "/").split("/")) {
+    if (!part || part === ".") continue;
+    if (part === "..") {
+      if (!parts.length) return null;
+      parts.pop();
+    } else {
+      parts.push(part);
+    }
+  }
+  return parts.join("/");
+}
+
+function replacementTargetForMovedMarkdownLink(link: RawVaultLink, newSourcePath: string, newTargetPath: string) {
+  const exactTarget = link.targetText.trim();
+  const angleWrapped = exactTarget.startsWith("<") && exactTarget.endsWith(">");
+  const target = splitTargetMeta(angleWrapped ? exactTarget.slice(1, -1) : exactTarget);
+  const sourceDir = parentVaultDir(newSourcePath);
+  const directoryTarget = isDirectoryTarget(target.path);
+  let replacement = directoryTarget
+    ? relativeDirectoryPathFromVaultDir(sourceDir, newTargetPath)
+    : relativePathFromVaultDir(sourceDir, newTargetPath);
+  if (target.path.startsWith("./") && !replacement.startsWith(".")) replacement = `./${replacement}`;
+  if (target.path.endsWith("/") && !replacement.endsWith("/")) replacement += "/";
+  const nextTarget = `${replacement}${target.meta}`;
+  return angleWrapped ? `<${nextTarget}>` : nextTarget;
+}
+
+function relativeDirectoryPathFromVaultDir(sourceDir: string, targetDir: string) {
+  const sourceParts = normalizeVaultPath(sourceDir).split("/").filter(Boolean);
+  const targetParts = normalizeVaultPath(targetDir).split("/").filter(Boolean);
+  let shared = 0;
+  while (shared < sourceParts.length && shared < targetParts.length && sourceParts[shared] === targetParts[shared]) shared += 1;
+  return [...sourceParts.slice(shared).map(() => ".."), ...targetParts.slice(shared)].join("/") || ".";
+}
+
 export function rewriteVaultLinksInMarkdown(
   index: VaultIndex | null,
   sourceRelativePath: string,
@@ -877,11 +1005,13 @@ function uniqueSorted(values: string[]) {
 
 function extractRawLinks(markdown: string, sourceRelativePath: string): RawVaultLink[] {
   const links: RawVaultLink[] = [];
+  const protectedRanges = markdownCodeRanges(markdown);
   const wikiPattern = /(!?)((?:\\?\[){2})([^\]\n]+?)((?:\\?\]){2})/g;
   const markdownPattern = /!?\[([^\]]*)\]\(([^)]+)\)/g;
   let match: RegExpExecArray | null;
 
   while ((match = wikiPattern.exec(markdown)) !== null) {
+    if (rangeOverlaps(protectedRanges, match.index, match.index + match[0].length)) continue;
     const raw = match[3].trim();
     if (!raw) continue;
     const embedded = match[1] === "!";
@@ -913,6 +1043,7 @@ function extractRawLinks(markdown: string, sourceRelativePath: string): RawVault
   }
 
   while ((match = markdownPattern.exec(markdown)) !== null) {
+    if (rangeOverlaps(protectedRanges, match.index, match.index + match[0].length)) continue;
     const embedded = markdown[match.index] === "!";
     const fullMatch = match[0];
     const targetOffset = fullMatch.indexOf("](") + 2;
@@ -940,6 +1071,82 @@ function extractRawLinks(markdown: string, sourceRelativePath: string): RawVault
   }
 
   return links;
+}
+
+function markdownCodeRanges(markdown: string) {
+  const lines = markdown.split("\n");
+  const offsets: number[] = [];
+  let offset = 0;
+  for (const line of lines) {
+    offsets.push(offset);
+    offset += line.length + 1;
+  }
+
+  const ranges: Array<{ from: number; to: number }> = [];
+  let firstContentLine = 0;
+  if (splitYamlFrontmatter(markdown)) {
+    const openingLine = lines.findIndex((line) => line.trim() !== "");
+    const fence = lines[openingLine]?.replace(/^\uFEFF/, "").trim();
+    for (let index = openingLine + 1; index < lines.length; index += 1) {
+      if (lines[index].trim() !== fence) continue;
+      ranges.push({ from: 0, to: offsets[index] + lines[index].length });
+      firstContentLine = index + 1;
+      break;
+    }
+  }
+  for (let index = firstContentLine; index < lines.length; index += 1) {
+    const line = lines[index].replace(/\r$/, "");
+    const opener = openingMarkdownFence(line);
+    if (opener) {
+      let closeIndex = index + 1;
+      while (closeIndex < lines.length && !closingMarkdownFence(lines[closeIndex].replace(/\r$/, ""), opener)) {
+        closeIndex += 1;
+      }
+      if (closeIndex < lines.length) {
+        ranges.push({ from: offsets[index], to: offsets[closeIndex] + lines[closeIndex].length });
+        index = closeIndex;
+        continue;
+      }
+    }
+
+  }
+  const ticks = /`+/g;
+  const tokens: Array<{ from: number; to: number; length: number; segment: number }> = [];
+  let protectedIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = ticks.exec(markdown)) !== null) {
+    while (protectedIndex < ranges.length && ranges[protectedIndex].to <= match.index) protectedIndex += 1;
+    if (rangeOverlaps(ranges, match.index, ticks.lastIndex)) continue;
+    let escapeCursor = match.index - 1;
+    while (escapeCursor >= 0 && markdown[escapeCursor] === "\\") escapeCursor -= 1;
+    if ((match.index - escapeCursor - 1) % 2) continue;
+    tokens.push({ from: match.index, to: ticks.lastIndex, length: match[0].length, segment: protectedIndex });
+  }
+  const nextAtLength = new Map<number, number>();
+  const nextSameLength: number[] = [];
+  for (let index = tokens.length - 1; index >= 0; index -= 1) {
+    if (index < tokens.length - 1 && tokens[index].segment !== tokens[index + 1].segment) nextAtLength.clear();
+    nextSameLength[index] = nextAtLength.get(tokens[index].length) ?? -1;
+    nextAtLength.set(tokens[index].length, index);
+  }
+  for (let index = 0; index < tokens.length; index += 1) {
+    const closeIndex = nextSameLength[index];
+    if (closeIndex < 0) continue;
+    ranges.push({ from: tokens[index].from, to: tokens[closeIndex].to });
+    index = closeIndex;
+  }
+  return ranges.sort((left, right) => left.from - right.from);
+}
+
+function rangeOverlaps(ranges: Array<{ from: number; to: number }>, from: number, to: number) {
+  let low = 0;
+  let high = ranges.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (ranges[middle].to <= from) low = middle + 1;
+    else high = middle;
+  }
+  return low < ranges.length && ranges[low].from < to;
 }
 
 function sourceLocation(markdown: string, offset: number, length: number) {

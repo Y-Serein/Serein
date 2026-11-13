@@ -53,6 +53,7 @@ pub fn write_markdown_file(
     force_overwrite: bool,
     backup_root: PathBuf,
 ) -> Result<SavedMarkdownFile, String> {
+    let _mutation = crate::file_mutation::lock();
     ensure_supported_text_path(&path)?;
     ensure_reasonable_text_size(content.len())?;
 

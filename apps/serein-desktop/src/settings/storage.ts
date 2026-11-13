@@ -15,6 +15,8 @@ import {
 import { isAppLanguage } from "../app/i18n";
 import type { AppSettings, EditorMode, ImagePathStyle, ThemeStyle, UIDensity, WindowState } from "../app/types";
 
+import { normalizeEditorMeasure, normalizeListStyle } from "./reading";
+
 const DEFAULT_NOTE_NAME_MAX_LENGTH = 80;
 const EDITOR_FONT_MAX_LENGTH = 80;
 const IMAGE_ATTACHMENT_FOLDER_MAX_LENGTH = 120;
@@ -120,6 +122,7 @@ function normalizeWindowState(value: unknown): WindowState | null {
     width: normalizedWidth,
     height: normalizedHeight,
     maximized: Boolean(candidate.maximized),
+    ...(candidate.sizeKind === "inner" ? { sizeKind: "inner" as const } : {}),
   };
 }
 
@@ -136,6 +139,7 @@ export function readSettings(): AppSettings {
       outlineVisible?: boolean;
       selectedWorkspaceDir?: string;
       workspaceRecoveryBlocked?: boolean;
+      editorDecorationPreferenceVersion?: number;
     };
     const hasEditorStatusOverlaySetting = typeof parsed.showEditorStatusOverlay === "boolean";
     const theme: ThemeStyle = isThemeStyle(parsed.theme) ? parsed.theme : defaultSettings.theme;
@@ -199,6 +203,14 @@ export function readSettings(): AppSettings {
       editorLineHeight: usesLegacyTypographyDefaults || usesTrialTypographyDefaults
         ? defaultSettings.editorLineHeight
         : editorLineHeight,
+      editorListStyle: normalizeListStyle(parsed.editorListStyle),
+      editorMeasure: normalizeEditorMeasure(parsed.editorMeasure),
+      editorWidthMode: parsed.editorWidthMode === "reading" ? "reading" : "adaptive",
+      editorScrollMode: parsed.editorScrollMode === "direct" || parsed.editorScrollMode === "soft" ? parsed.editorScrollMode : "standard",
+      // Older builds persisted a newly introduced false default automatically.
+      // Restore the theme ornament once; subsequent explicit choices round-trip.
+      editorDecoration: parsed.editorDecorationPreferenceVersion === 1 && typeof parsed.editorDecoration === "boolean"
+        ? parsed.editorDecoration : defaultSettings.editorDecoration,
       editorTabSize: typeof parsed.editorTabSize === "number"
         ? clampEditorTabSize(parsed.editorTabSize)
         : defaultSettings.editorTabSize,
@@ -239,7 +251,7 @@ export function readSettings(): AppSettings {
 }
 
 export function writeSettings(settings: AppSettings) {
-  const serialized = JSON.stringify(settings);
+  const serialized = JSON.stringify({ ...settings, editorDecorationPreferenceVersion: 1 });
   if (serialized === lastSettingsJson) return;
   window.localStorage.setItem(SETTINGS_STORAGE_KEY, serialized);
   lastSettingsJson = serialized;

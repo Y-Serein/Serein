@@ -5,6 +5,7 @@ import type { EditorCommandSignal, Note } from "../../domain/model";
 import { readSettings } from "../../settings/storage";
 import type {
   AppSettings,
+  EditorListStyle,
   EditorMode,
   SaveFileExt,
   SaveStatus,
@@ -87,6 +88,11 @@ type AppStoreState = {
   editorCjkFont: string;
   editorFontSize: number;
   editorLineHeight: number;
+  editorListStyle: EditorListStyle;
+  editorMeasure: number;
+  editorWidthMode: AppSettings["editorWidthMode"];
+  editorDecoration: boolean;
+  editorScrollMode: AppSettings["editorScrollMode"];
   editorTabSize: number;
   editorLeftGap: number;
   uiScale: number;
@@ -151,6 +157,11 @@ type AppStoreActions = {
   setEditorCjkFont: (value: string) => void;
   setEditorFontSize: (value: number) => void;
   setEditorLineHeight: (value: number) => void;
+  setEditorListStyle: (value: EditorListStyle) => void;
+  setEditorMeasure: (value: number) => void;
+  setEditorWidthMode: (value: AppSettings["editorWidthMode"]) => void;
+  setEditorDecoration: (value: boolean) => void;
+  setEditorScrollMode: (value: AppSettings["editorScrollMode"]) => void;
   setEditorTabSize: (value: number) => void;
   setEditorLeftGap: (value: number) => void;
   setUiScale: (value: Updater<number>) => void;
@@ -231,6 +242,11 @@ export const useAppStore = create<AppStoreState & AppStoreActions>((set) => ({
   editorCjkFont: initialSettings.editorCjkFont,
   editorFontSize: initialSettings.editorFontSize,
   editorLineHeight: initialSettings.editorLineHeight,
+  editorListStyle: initialSettings.editorListStyle,
+  editorMeasure: initialSettings.editorMeasure,
+  editorWidthMode: initialSettings.editorWidthMode,
+  editorDecoration: initialSettings.editorDecoration,
+  editorScrollMode: initialSettings.editorScrollMode,
   editorTabSize: initialSettings.editorTabSize,
   editorLeftGap: initialSettings.editorLeftGap,
   uiScale: initialSettings.uiScale,
@@ -292,6 +308,11 @@ export const useAppStore = create<AppStoreState & AppStoreActions>((set) => ({
   setEditorCjkFont: (value) => set({ editorCjkFont: value }),
   setEditorFontSize: (value) => set({ editorFontSize: value }),
   setEditorLineHeight: (value) => set({ editorLineHeight: value }),
+  setEditorListStyle: (value) => set({ editorListStyle: value }),
+  setEditorMeasure: (value) => set({ editorMeasure: value }),
+  setEditorWidthMode: (value) => set({ editorWidthMode: value }),
+  setEditorDecoration: (value) => set({ editorDecoration: value }),
+  setEditorScrollMode: (value) => set({ editorScrollMode: value }),
   setEditorTabSize: (value) => set({ editorTabSize: value }),
   setEditorLeftGap: (value) => set({ editorLeftGap: value }),
   setUiScale: (value) => set((state) => ({ uiScale: resolveUpdater(state.uiScale, value) })),

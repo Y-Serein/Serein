@@ -74,3 +74,14 @@ export function updateVaultNode(
     )),
   };
 }
+
+export function findVaultTreeEntry(node: VaultTreeEntry | null, relativePath: string): VaultTreeEntry | null {
+  if (!node) return null;
+  if (node.relativePath === relativePath) return node;
+  for (const child of node.children) {
+    if (relativePath === child.relativePath || relativePath.startsWith(`${child.relativePath}/`)) {
+      return findVaultTreeEntry(child, relativePath);
+    }
+  }
+  return null;
+}

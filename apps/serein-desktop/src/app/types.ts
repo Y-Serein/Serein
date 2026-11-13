@@ -5,6 +5,8 @@ export type SaveStatus = "idle" | "saved" | "error";
 export type EditorMode = "plain" | "rich";
 export type DocumentViewMode = EditorMode | "mindmap";
 export type ThemeStyle = "daily" | "eye" | "ink" | "mint" | "moss" | "porcelain" | "v5" | "v6";
+export type EditorScrollMode = "direct" | "standard" | "soft";
+export type EditorListStyle = "circles" | "squares" | "source";
 export type UIDensity = "comfortable" | "compact";
 export type SaveFileExt = "md" | "txt";
 export type ImagePathStyle = "relative" | "absolute";
@@ -16,6 +18,7 @@ export type WindowState = {
   width: number;
   height: number;
   maximized: boolean;
+  sizeKind?: "inner";
 };
 
 export type AppSettings = {
@@ -39,6 +42,11 @@ export type AppSettings = {
   editorCjkFont: string;
   editorFontSize: number;
   editorLineHeight: number;
+  editorListStyle: EditorListStyle;
+  editorMeasure: number;
+  editorWidthMode: "adaptive" | "reading";
+  editorDecoration: boolean;
+  editorScrollMode: EditorScrollMode;
   editorTabSize: number;
   editorLeftGap: number;
   uiScale: number;

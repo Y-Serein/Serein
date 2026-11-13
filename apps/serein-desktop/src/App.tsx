@@ -1,15 +1,22 @@
 import { startTransition, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import { X } from "lucide-react";
+import type { MarkdownTextBufferEditorApi } from "./components/MarkdownTextBufferEditor";
+import { sidebarSession, type SidebarSession } from "./features/vault-sidebar/sidebarSession";
+import { DocumentPropertiesPopover } from "./features/shell/DocumentPropertiesPopover";
+import { AppToast, type AppNotice } from "./features/shell/AppToast";
 import { getCurrentWindow, PhysicalPosition, PhysicalSize } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import { parseMarkdownMindmap } from "./features/mindmap/model";
+import { xmindMetadata, xmindTopicAnchor } from "./features/mindmap/xmindMetadata";
 import {
   VAULT_DIRECTORY_LIMIT,
   defaultSettings,
 } from "./app/defaults";
 import { appText } from "./app/i18n";
 import { useAppStore } from "./app/store/appStore";
+import { notesAfterEntryDeletion, notesAfterEntryRename } from "./vault/entryMutation";
 import type { AppDialogResult } from "./app/store/appStore";
 import type {
   CommandDefinition,
@@ -35,7 +42,7 @@ import {
 import { resolveGlobalAppShortcuts, webviewShortcutAction } from "./command/globalShortcuts";
 import type { EditorCommandAction, Note } from "./domain/model";
 import { createDemoVault, readDemoMarkdownFile } from "./dev/demoVault";
-import { directoryFromResponse, preserveLoadedDirectoryChildren, updateVaultNode, vaultEntryCreationDirectory } from "./explorer/tree";
+import { directoryFromResponse, findVaultTreeEntry, preserveLoadedDirectoryChildren, updateVaultNode, vaultEntryCreationDirectory } from "./explorer/tree";
 import { AppContextMenu } from "./features/context-menu/AppContextMenu";
 import type { AppContextMenuItem, ContextMenuIcon } from "./features/context-menu/AppContextMenu";
 import { AppDialogHost } from "./features/dialogs/AppDialogHost";
@@ -47,11 +54,15 @@ import { markdownToPdfBytes } from "./export/pdfExport";
 import { KnowledgeRail } from "./features/knowledge-rail/KnowledgeRail";
 import { CommandPalette } from "./features/palette/CommandPalette";
 import { SettingsDialog, resetEditorLayoutDefaults } from "./features/settings/SettingsDialog";
+import { CollapsibleRail } from "./features/shell/CollapsibleRail";
 import { WorkspaceCenter } from "./features/shell/WorkspaceCenter";
 import { WorkspaceGraphLeaf } from "./features/shell/WorkspaceGraphLeaf";
 import { WorkspaceRibbon } from "./features/shell/WorkspaceRibbon";
 import { WorkspaceEditorStatusBar } from "./features/shell/WorkspaceStatusBar";
 import { VaultSidebar } from "./features/vault-sidebar/VaultSidebar";
+import {TaskHub,TaskNotifications} from "./features/tasks/TaskHub";
+import { WorkspaceHub, WorkspaceButton, openWorkspaces } from "./features/cloud/WorkspaceHub";
+import { cloudApi } from "./features/cloud/cloudApi";
 import { WindowChrome } from "./features/window-chrome/WindowChrome";
 import { readDesktopClipboardText, writeDesktopClipboardText } from "./services/clipboard";
 import {
@@ -70,6 +81,7 @@ import {
   readWorkingCopy,
   readLocalAssetDataUrl,
   readMarkdownFile,
+  readXmindFile,
   readVaultIndexFiles,
   readVaultDirectory,
   renameVaultEntry,
@@ -111,10 +123,11 @@ import {
   normalizeWikiLinkEscapes,
   normalizeFilePath,
   parentVaultDir,
-  rebaseVaultRelativePath,
   pathExtension,
   pathFileName,
+  rebaseVaultRelativePath,
   stripExtension,
+  validateVaultEntryName,
   vaultFileNameCandidate,
   vaultFolderNameCandidate,
 } from "./shared/markdown";
@@ -132,8 +145,10 @@ import {
   getIncomingUnlinkedMentions,
   listVaultTags,
   planVaultLinkRewrite,
+  planVaultDirectoryLinkRewrite,
   resolveVaultLinkTarget,
   rewriteVaultLinksInMarkdown,
+  rewriteVaultLinksForDirectoryMove,
   searchVaultIndex,
   suggestedVaultLinkPath,
   upsertVaultIndexFile,
@@ -408,7 +423,8 @@ function windowStatesEqual(left: WindowState | null, right: WindowState | null) 
     && left.y === right.y
     && left.width === right.width
     && left.height === right.height
-    && left.maximized === right.maximized;
+    && left.maximized === right.maximized
+    && left.sizeKind === right.sizeKind;
 }
 
 function windowActionWithTimeout<T>(action: Promise<T>, label: string) {
@@ -794,6 +810,16 @@ export default function App() {
     setEditorFontSize,
     editorLineHeight,
     setEditorLineHeight,
+    editorListStyle,
+    setEditorListStyle,
+    editorMeasure,
+    editorWidthMode,
+    setEditorMeasure,
+    setEditorWidthMode,
+    editorDecoration,
+    setEditorDecoration,
+    editorScrollMode,
+    setEditorScrollMode,
     editorTabSize,
     setEditorTabSize,
     editorLeftGap,
@@ -847,6 +873,8 @@ export default function App() {
   useEffect(() => setSelectedVaultEntryPath(null), [vaultRoot]);
   const menuBarRef = useRef<HTMLElement | null>(null);
   const appDialogInputRef = useRef<HTMLInputElement | null>(null);
+  const appDialogSelectionEndRef = useRef<number | null>(null);
+  const appDialogInputValidatorRef = useRef<((value: string) => string | null) | null>(null);
   const appDialogResolverRef = useRef<((value: AppDialogResult) => void) | null>(null);
   const editorSurfaceRef = useRef<HTMLElement | null>(null);
   const lastFocusedNativeTextControlRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
@@ -883,7 +911,15 @@ export default function App() {
   const workingCopyRecoveryBlockedRef = useRef(false);
   const imagePreviewCacheRef = useRef<Map<string, string>>(new Map());
   const imagePreviewSignatureRef = useRef<string | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [notices, setNotices] = useState<AppNotice[]>([]);
+  const noticeIdRef = useRef(0);
+  const setToastMessage = useCallback((message: string | null, kind: "info" | "error" = "info") => {
+    if (!message) return;
+    const notice = { id: ++noticeIdRef.current, message, error: kind === "error" };
+    setNotices(current => current.some(item => item.message === message) ? current :
+      notice.error ? [...current.filter(item => item.error), notice, ...current.filter(item => !item.error)] : [...current, notice]);
+  }, []);
+  const dismissNotice = useCallback((id: number) => setNotices(current => current.filter(item => item.id !== id)), []);
   const [workingCopyChecked, setWorkingCopyChecked] = useState(false);
   const [externalFileConflict, setExternalFileConflict] = useState<ExternalFileConflictState | null>(null);
   const [externalConflictBusy, setExternalConflictBusy] = useState(false);
@@ -911,8 +947,10 @@ export default function App() {
     direction: 1,
   });
   const appShellRef = useRef<HTMLDivElement | null>(null);
+  const vaultEntryRefreshTargetRef = useRef<{ root: string; path: string } | null>(null);
 
   const activeNote = notes.find((note) => note.id === activeNoteId) ?? notes[0];
+  const editorApiRef = useRef<MarkdownTextBufferEditorApi | null>(null);
   const activeNoteRef = useRef<Note>(activeNote);
   activeNoteRef.current = activeNote;
   const deferredActiveMarkdown = useDeferredValue(activeNote.markdown);
@@ -1035,9 +1073,11 @@ export default function App() {
     setGlobalEditorMode(mode);
   }, [setGlobalEditorMode]);
 
-  const showInputDialog = useCallback((title: string, defaultValue = "", message?: string) => (
+  const showInputDialog = useCallback((title: string, defaultValue = "", message?: string, selectionEnd?: number, validateInput?: (value: string) => string | null) => (
     new Promise<string | null>((resolve) => {
       appDialogResolverRef.current = (value) => resolve(typeof value === "string" ? value : null);
+      appDialogSelectionEndRef.current = selectionEnd ?? null;
+      appDialogInputValidatorRef.current = validateInput ?? null;
       setAppDialogInput(defaultValue);
       setAppDialog({
         id: Date.now(),
@@ -1227,7 +1267,7 @@ export default function App() {
       const currentWindow = getCurrentWindow();
       const [position, size, maximized] = await Promise.all([
         currentWindow.outerPosition(),
-        currentWindow.outerSize(),
+        currentWindow.innerSize(),
         currentWindow.isMaximized(),
       ]);
       const nextWindowState: WindowState = {
@@ -1236,7 +1276,12 @@ export default function App() {
         width: Math.round(size.width),
         height: Math.round(size.height),
         maximized,
+        sizeKind: "inner",
       };
+      // Keep the last normal geometry while maximized.
+      if (maximized && windowStateRef.current) {
+        Object.assign(nextWindowState, windowStateRef.current, { maximized: true });
+      }
 
       if (!windowStatesEqual(windowStateRef.current, nextWindowState)) {
         windowStateRef.current = nextWindowState;
@@ -1303,7 +1348,13 @@ export default function App() {
       try {
         if (shouldRestoreWindowState) {
           await currentWindow.unmaximize().catch(() => undefined);
-          await currentWindow.setSize(new PhysicalSize(savedWindowState.width, savedWindowState.height));
+          let { width, height } = savedWindowState;
+          if (savedWindowState.sizeKind !== "inner") {
+            const [outer, inner] = await Promise.all([currentWindow.outerSize(), currentWindow.innerSize()]);
+            width = Math.max(1, width - Math.max(0, outer.width - inner.width));
+            height = Math.max(1, height - Math.max(0, outer.height - inner.height));
+          }
+          await currentWindow.setSize(new PhysicalSize(width, height));
           await currentWindow.setPosition(new PhysicalPosition(savedWindowState.x, savedWindowState.y));
           if (savedWindowState.maximized) await currentWindow.maximize();
         } else {
@@ -1607,7 +1658,7 @@ export default function App() {
           workingCopyErrorShownRef.current = true;
           setSaveError(t.errors.workingCopySaveFailed);
           setSaveStatus("error");
-          setToastMessage(t.errors.workingCopySaveFailed);
+          setToastMessage(t.errors.workingCopySaveFailed, "error");
         });
     }, WORKING_COPY_SAVE_DELAY_MS);
 
@@ -1620,6 +1671,7 @@ export default function App() {
   }, [activeNote, demoVaultMode, queueWorkingCopyOperation, t.errors.workingCopySaveFailed, vaultRoot, workingCopyChecked]);
 
   const loadVaultDirectory = useCallback(async (relativePath = "", root = vaultRoot) => {
+    if (useAppStore.getState().vaultRoot !== root) return null;
     if (!root) {
       setVaultTree(null);
       return null;
@@ -1649,6 +1701,7 @@ export default function App() {
 
     try {
       const directory = await readVaultDirectory(root, relativePath, VAULT_DIRECTORY_LIMIT);
+      if (useAppStore.getState().vaultRoot !== root) return null;
       const nextDirectory = directoryFromResponse(directory);
       setVaultTree((current) => {
         if (!current) return nextDirectory;
@@ -1659,6 +1712,7 @@ export default function App() {
       setVaultRecoveryBlocked(false);
       return directory;
     } catch (error) {
+      if (useAppStore.getState().vaultRoot !== root) return null;
       console.error("Failed to read vault directory", error);
       const message = relativePath ? t.errors.readDirectoryFailed : t.errors.vaultLoadFailed;
       setVaultError(message);
@@ -1673,6 +1727,7 @@ export default function App() {
   }, [t.errors.readDirectoryFailed, t.errors.vaultLoadFailed, vaultRoot]);
 
   const refreshVaultIndex = useCallback(async (root = vaultRoot) => {
+    if (useAppStore.getState().vaultRoot !== root) return;
     if (!root) {
       setVaultIndex(null);
       setVaultIndexStatus("idle");
@@ -1689,23 +1744,38 @@ export default function App() {
 
     try {
       const response = await readVaultIndexFiles(root);
-      if (vaultIndexRefreshIdRef.current !== refreshId) return;
+      if (vaultIndexRefreshIdRef.current !== refreshId || useAppStore.getState().vaultRoot !== root) return;
       const nextIndex = applyVaultIndexOverrides(
         await buildVaultIndexAsync(root, response),
         root,
         vaultIndexFileOverridesRef.current.values(),
       );
-      if (vaultIndexRefreshIdRef.current !== refreshId) return;
+      if (vaultIndexRefreshIdRef.current !== refreshId || useAppStore.getState().vaultRoot !== root) return;
       setVaultIndex(nextIndex);
       setVaultIndexStatus("ready");
+      return nextIndex;
     } catch (error) {
-      if (vaultIndexRefreshIdRef.current !== refreshId) return;
+      if (vaultIndexRefreshIdRef.current !== refreshId || useAppStore.getState().vaultRoot !== root) return;
       console.error("Failed to index vault", error);
       setVaultIndex(null);
       setVaultIndexStatus("error");
       setVaultIndexError(t.errors.vaultIndexFailed);
     }
   }, [t.errors.vaultIndexFailed, vaultRoot]);
+
+  const retryVaultEntryRefresh = useCallback(async () => {
+    const target = vaultEntryRefreshTargetRef.current;
+    if (!target || useAppStore.getState().vaultRoot !== target.root) return;
+    const directory = await loadVaultDirectory(target.path, target.root);
+    const index = await refreshVaultIndex(target.root);
+    if (useAppStore.getState().vaultRoot !== target.root || vaultEntryRefreshTargetRef.current !== target) return;
+    if (directory && (index || useAppStore.getState().vaultIndexStatus !== "error")) {
+      vaultEntryRefreshTargetRef.current = null;
+      setVaultError(null);
+    } else {
+      setVaultError(t.errors.entryRefreshFailed);
+    }
+  }, [loadVaultDirectory, refreshVaultIndex, setVaultError, t.errors.entryRefreshFailed]);
 
   const cancelScheduledVaultIndexRefresh = useCallback(() => {
     const idleWindow = window as Window & {
@@ -1811,22 +1881,59 @@ export default function App() {
       : null);
   }, [activeNote.filePath, applyOpenedFile, confirmDiscardUnsavedChanges, demoVaultMode, setPendingSourceLocation]);
 
+  const openXmindFile = useCallback(async (path: string) => {
+    const bytes = await readXmindFile(path);
+    const { importXmindArchive, inspectXmindArchive } = await import("./features/mindmap/xmindImport");
+    const sheets = await inspectXmindArchive(new Uint8Array(bytes));
+    let sheetIndex: number | undefined;
+    if (sheets.length > 1) {
+      const selected = await showChoiceDialog(t.status.xmindSheets, [
+        ...sheets.map(sheet => ({ value: String(sheet.index), label: sheet.title, description: t.status.xmindSheetHint })),
+        { value: "all", label: t.status.xmindAllSheets, description: t.status.xmindAllSheetsHint },
+      ], t.status.xmindSheetsHint);
+      if (!selected) return;
+      if (selected !== "all") sheetIndex = Number(selected);
+    }
+    const imported = await importXmindArchive(new Uint8Array(bytes), stripExtension(pathFileName(path)) || "XMind", { sheetIndex });
+
+    const draft: Note = {
+      ...createEmptyNote(),
+      title: imported.title,
+      markdown: imported.markdown,
+      fileName: `${stripExtension(pathFileName(path)) || "XMind"}.md`,
+      savedMarkdown: "",
+      dirty: true,
+      placeholder: false,
+    };
+    // Import creates a separate dirty draft; existing Vault and tabs remain intact.
+    setCenterGraphOpen(false);
+    setCenterView("markdown");
+    setNotes(current => [...current.filter(note => !note.placeholder), draft]);
+    setActiveNoteId(draft.id);
+    setDocumentViewMode("mindmap");
+    setSaveError(null);
+    setSaveStatus("idle");
+    setToastMessage(t.status.xmindImported(imported.omittedRelationships, imported.omittedHyperlinks, imported.importedImages, imported.omittedImages, imported.retainedPresentation));
+  }, [showChoiceDialog, setDocumentViewMode, t.status]);
+
   const handleOpenFile = useCallback(async () => {
+    let selectedPath: string | null = null;
     try {
-      if (!await confirmDiscardUnsavedChanges()) return;
       const selected = await open({
         multiple: false,
-        filters: [{ name: "Markdown/Text", extensions: ["md", "markdown", "txt"] }],
+        filters: [{ name: "Serein documents", extensions: ["md", "markdown", "txt", "xmind"] }],
       });
 
       if (!selected || Array.isArray(selected)) return;
-      await openMarkdownFile(selected, { skipUnsavedCheck: true });
+      selectedPath = selected;
+      if (pathExtension(selected) === "xmind") await openXmindFile(selected);
+      else await openMarkdownFile(selected);
     } catch (error) {
       console.error("Failed to open file", error);
-      setSaveError(t.errors.openFileFailed);
+      setSaveError(selectedPath && pathExtension(selectedPath) === "xmind" ? t.errors.importXmindFailed : t.errors.openFileFailed);
       setSaveStatus("error");
     }
-  }, [confirmDiscardUnsavedChanges, openMarkdownFile, t.errors.openFileFailed]);
+  }, [openMarkdownFile, openXmindFile, t.errors.importXmindFailed, t.errors.openFileFailed]);
 
   const activateVault = useCallback(async (root: string) => {
     const initialized = await initVault(root);
@@ -1868,6 +1975,8 @@ export default function App() {
     const emptyNote = createEmptyNote();
     setNotes([emptyNote]);
     setActiveNoteId(emptyNote.id);
+    void cloudApi.addWorkspace(initialized.root, initialized.config.name, false, false)
+      .catch((error) => setVaultError(String(error)));
     void loadVaultDirectory("", initialized.root);
   }, [
     cancelScheduledVaultIndexRefresh,
@@ -2002,6 +2111,13 @@ export default function App() {
         : (isExistingFileSave ? note.fileSize : null),
       { forceOverwrite: options.forceOverwrite },
     );
+    const saveContextStillCurrent = () => {
+      const current = useAppStore.getState();
+      return current.vaultRoot === vaultRoot && current.notes.some((item) => item.id === note.id
+        && normalizeFilePath(item.filePath ?? "") === normalizeFilePath(note.filePath ?? ""));
+    };
+    // A later rename/deletion owns the path; an old save receipt must not restore it.
+    if (!saveContextStillCurrent()) return;
     const nextNote: Note = {
       ...note,
       title: stripExtension(file.fileName) || extractFirstLineTitle(markdownToSave) || note.title,
@@ -2019,7 +2135,7 @@ export default function App() {
 
     startTransition(() => {
       setNotes((currentNotes) => currentNotes.map((item) => {
-        if (item.id !== note.id) return item;
+        if (item.id !== note.id || normalizeFilePath(item.filePath ?? "") !== normalizeFilePath(note.filePath ?? "")) return item;
         if (markdownEqualForDirty(item.markdown, markdownToSave)) return nextNote;
 
         const currentWithSavedMetadata: Note = {
@@ -2077,8 +2193,11 @@ export default function App() {
         scheduleVaultIndexRefresh(vaultRoot);
       }
     }
-    const savedSnapshotStillCurrent = activeNoteRef.current?.id === note.id
-      && markdownEqualForDirty(activeNoteRef.current.markdown, markdownToSave);
+    const currentSaveState = useAppStore.getState();
+    const savedNote = currentSaveState.notes.find((item) => item.id === note.id);
+    if (currentSaveState.vaultRoot !== vaultRoot || currentSaveState.activeNoteId !== note.id
+      || !savedNote || normalizeFilePath(savedNote.filePath ?? "") !== normalizeFilePath(file.path)) return;
+    const savedSnapshotStillCurrent = markdownEqualForDirty(savedNote.markdown, markdownToSave);
     setSavedAt(new Date());
     externalConflictKeyRef.current = null;
     setExternalFileConflict((current) => current?.noteId === note.id ? null : current);
@@ -2504,7 +2623,7 @@ export default function App() {
             ? "docx"
             : null;
       if (!format) {
-        setToastMessage(t.errors.exportFormatUnsupported);
+        setToastMessage(t.errors.exportFormatUnsupported, "error");
         return;
       }
 
@@ -2602,7 +2721,20 @@ export default function App() {
   const handleCreateVaultFolder = useCallback(async (directory = selectedVaultDir) => {
     if (!vaultRoot) return;
 
-    const input = await showInputDialog(t.prompts.newFolderName, t.prompts.defaultNewFolderName);
+    const input = await showInputDialog(
+      t.prompts.newFolderName,
+      t.prompts.defaultNewFolderName,
+      undefined,
+      undefined,
+      (value) => {
+        const error = validateVaultEntryName(value, "directory");
+        if (error) return t.errors.invalidVaultEntryName[error];
+        if (value !== t.prompts.defaultNewFolderName && findVaultTreeEntry(vaultTree, directory)?.children.some((child) => (
+          child.name.toLocaleLowerCase() === value.toLocaleLowerCase()
+        ))) return t.errors.vaultEntryAlreadyExists;
+        return null;
+      },
+    );
     if (!input) return;
 
     const name = input.trim();
@@ -2637,22 +2769,40 @@ export default function App() {
     selectedVaultDir,
     showInputDialog,
     t.errors.createFolderFailed,
+    t.errors.invalidVaultEntryName,
+    t.errors.vaultEntryAlreadyExists,
+    t.errors.tooManyDefaultNames,
     t.prompts.defaultNewFolderName,
     t.prompts.newFolderName,
+    vaultTree,
     vaultRoot,
   ]);
 
   const handleRenameVaultEntry = useCallback(async (entry: VaultTreeEntry) => {
     if (!vaultRoot || !entry.relativePath) return;
 
-    const nextName = await showInputDialog(t.prompts.rename, entry.name);
-    if (!nextName || nextName === entry.name) return;
+    const extensionStart = entry.kind === "file" ? entry.name.lastIndexOf(".") : -1;
+    const nextName = await showInputDialog(
+      t.prompts.rename,
+      entry.name,
+      undefined,
+      extensionStart > 0 ? extensionStart : undefined,
+      (value) => {
+        const error = validateVaultEntryName(value, entry.kind);
+        if (error) return t.errors.invalidVaultEntryName[error];
+        if (value !== entry.name && findVaultTreeEntry(vaultTree, parentVaultDir(entry.relativePath))?.children.some((child) => (
+          child.relativePath !== entry.relativePath && child.name.toLocaleLowerCase() === value.toLocaleLowerCase()
+        ))) return t.errors.vaultEntryAlreadyExists;
+        return null;
+      },
+    );
+    if (!nextName || nextName === entry.name || useAppStore.getState().vaultRoot !== vaultRoot) return;
 
     const oldEntryPath = normalizeFilePath(entry.path);
-    const renamedDirtyNote = notes.find((note) => (
+    const renamedDirtyNote = useAppStore.getState().notes.find((note) => (
       note.dirty
       && note.filePath
-      && normalizeFilePath(note.filePath) === oldEntryPath
+      && isSameOrChildPath(note.filePath, oldEntryPath)
     ));
     if (renamedDirtyNote) {
       await showMessageDialog(t.prompts.unsavedChangesTitle, t.errors.saveBeforeRename);
@@ -2660,9 +2810,19 @@ export default function App() {
     }
 
     const nextRelativePath = joinVaultPath(parentVaultDir(entry.relativePath), nextName.trim());
-    const indexBeforeRename = vaultIndex;
-    const linkRewritePlan = entry.kind === "file" && indexBeforeRename
-      ? planVaultLinkRewrite(indexBeforeRename, entry.path, nextRelativePath)
+    const indexBeforeRename = await refreshVaultIndex(vaultRoot) ?? null;
+    const indexIncomplete = !indexBeforeRename || indexBeforeRename.truncated || indexBeforeRename.skippedFiles > 0
+      || (entry.kind === "file" && !findIndexedFile(indexBeforeRename, entry.path));
+    if (indexIncomplete) {
+      const choice = await showChoiceDialog(t.prompts.updateLinksTitle, [
+        { value: "renameOnly", label: t.prompts.renameOnlyAction, description: t.prompts.renameOnlyHint },
+      ], t.prompts.linkIndexIncomplete);
+      if (choice !== "renameOnly") return;
+    }
+    const linkRewritePlan = !indexIncomplete && indexBeforeRename
+      ? entry.kind === "file"
+        ? planVaultLinkRewrite(indexBeforeRename, entry.path, nextRelativePath)
+        : planVaultDirectoryLinkRewrite(indexBeforeRename, entry.relativePath, nextRelativePath)
       : null;
     let shouldUpdateLinks = false;
 
@@ -2681,7 +2841,7 @@ export default function App() {
 
       if (shouldUpdateLinks) {
         const affectedPaths = new Set(linkRewritePlan.sources.map((source) => normalizeFilePath(source.sourcePath)));
-        const dirtyAffectedNote = notes.find((note) => (
+        const dirtyAffectedNote = useAppStore.getState().notes.find((note) => (
           note.dirty
           && note.filePath
           && affectedPaths.has(normalizeFilePath(note.filePath))
@@ -2699,15 +2859,26 @@ export default function App() {
       try {
         for (const source of linkRewritePlan.sources) {
           const file = await readMarkdownFile(source.sourcePath);
-          const renamedSource = normalizeFilePath(source.sourcePath) === oldEntryPath;
-          const sourceRelativePath = renamedSource ? linkRewritePlan.newRelativePath : source.sourceRelativePath;
-          const rewrite = rewriteVaultLinksInMarkdown(
-            indexBeforeRename,
-            sourceRelativePath,
-            file.content,
-            linkRewritePlan.oldPath,
-            linkRewritePlan.newRelativePath,
-          );
+          const indexedFile = findIndexedFile(indexBeforeRename, source.sourcePath);
+          if (!indexedFile || indexedFile.content !== file.content) {
+            throw new Error(t.errors.linkSourceChanged);
+          }
+          const renamedSource = isSameOrChildPath(source.sourcePath, oldEntryPath);
+          const rewrite = entry.kind === "directory"
+            ? rewriteVaultLinksForDirectoryMove(
+              indexBeforeRename,
+              source.sourceRelativePath,
+              file.content,
+              entry.relativePath,
+              nextRelativePath,
+            )
+            : rewriteVaultLinksInMarkdown(
+              indexBeforeRename,
+              renamedSource ? linkRewritePlan.newRelativePath : source.sourceRelativePath,
+              file.content,
+              linkRewritePlan.oldPath,
+              linkRewritePlan.newRelativePath,
+            );
           if (!rewrite.replacements.length || rewrite.content === file.content) continue;
           preparedRewrites.push({
             path: source.sourcePath,
@@ -2720,6 +2891,7 @@ export default function App() {
           updatedLinkCount += rewrite.replacements.length;
         }
       } catch (error) {
+        if (useAppStore.getState().vaultRoot !== vaultRoot) return;
         console.error("Failed to prepare renamed-note link updates", error);
         setVaultError(t.errors.linkUpdateFailed);
         setToastMessage(`${t.errors.linkUpdateFailed}: ${readableError(error)}`);
@@ -2727,12 +2899,24 @@ export default function App() {
       }
     }
 
+    if (useAppStore.getState().vaultRoot !== vaultRoot) return;
+    const snapshots = useAppStore.getState().notes;
     let nextPath: string;
     try {
       nextPath = await renameVaultEntry(vaultRoot, entry.relativePath, nextName);
+      // Rebase immediately so an edit/save during link rewrites uses the new path.
+      useAppStore.setState((current) => current.vaultRoot !== vaultRoot ? {} : ({
+        notes: notesAfterEntryRename(current.notes, oldEntryPath, normalizeFilePath(nextPath)),
+        vaultWorkspace: {
+          ...current.vaultWorkspace,
+          recentFiles: current.vaultWorkspace.recentFiles.map((path) => rebaseVaultRelativePath(normalizeFilePath(path), oldEntryPath, normalizeFilePath(nextPath))),
+        },
+      }));
     } catch (error) {
+      if (useAppStore.getState().vaultRoot !== vaultRoot) return;
       console.error("Failed to rename vault entry", error);
       setVaultError(t.errors.renameFailed);
+      setToastMessage(`${t.errors.renameFailed}: ${readableError(error)}`);
       return;
     }
 
@@ -2742,7 +2926,9 @@ export default function App() {
       try {
         const operations = preparedRewrites.map((operation) => ({
           ...operation,
-          path: normalizeFilePath(operation.path) === oldEntryPath ? nextPath : operation.path,
+          path: isSameOrChildPath(operation.path, oldEntryPath)
+            ? rebaseVaultRelativePath(normalizeFilePath(operation.path), oldEntryPath, normalizeFilePath(nextPath))
+            : operation.path,
         }));
         updatedFiles.push(...await applyTextFileRewriteTransaction(
           operations,
@@ -2755,6 +2941,13 @@ export default function App() {
         let renameRollbackError: unknown = null;
         try {
           await renameVaultEntry(vaultRoot, nextRelativePath, entry.name);
+          useAppStore.setState((current) => current.vaultRoot !== vaultRoot ? {} : ({
+            notes: notesAfterEntryRename(current.notes, normalizeFilePath(nextPath), oldEntryPath),
+            vaultWorkspace: {
+              ...current.vaultWorkspace,
+              recentFiles: current.vaultWorkspace.recentFiles.map((path) => rebaseVaultRelativePath(normalizeFilePath(path), normalizeFilePath(nextPath), oldEntryPath)),
+            },
+          }));
         } catch (rollbackError) {
           console.error("Failed to roll the renamed entry back", rollbackError);
           renameRollbackError = rollbackError;
@@ -2764,31 +2957,41 @@ export default function App() {
           ? error.rollbackFailures
           : [];
         const rollbackIncomplete = Boolean(renameRollbackError) || rewriteRollbackFailures.length > 0;
+        if (useAppStore.getState().vaultRoot !== vaultRoot) return;
         try {
           deleteVaultIndexOverrides(vaultIndexFileOverridesRef.current, vaultRoot, entry.path);
           deleteVaultIndexOverrides(vaultIndexFileOverridesRef.current, vaultRoot, nextPath);
           vaultTagSearchCacheRef.current.clear();
           vaultTagSearchPendingRef.current.clear();
-          await loadVaultDirectory(parentVaultDir(entry.relativePath));
+          await loadVaultDirectory(parentVaultDir(entry.relativePath), vaultRoot);
           await refreshVaultIndex(vaultRoot);
         } catch (refreshError) {
           console.error("Failed to refresh Vault after link-update rollback", refreshError);
         }
 
-        if (rollbackIncomplete && activeNote.filePath) {
-          const activeWasRenamedEntry = normalizeFilePath(activeNote.filePath) === oldEntryPath;
-          const activePath = activeWasRenamedEntry && renameRollbackError ? nextPath : activeNote.filePath;
-          const activeWasAffected = activeWasRenamedEntry || preparedRewrites.some((operation) => (
-            normalizeFilePath(operation.path) === normalizeFilePath(activeNote.filePath ?? "")
-          ));
-          if (activeWasAffected) {
+        if (useAppStore.getState().vaultRoot !== vaultRoot) return;
+        if (rollbackIncomplete) {
+          // Read affected open documents only; commit against the same snapshots.
+          const currentSnapshots = useAppStore.getState().notes;
+          const affectedPaths = new Set(preparedRewrites.map((operation) => normalizeFilePath(operation.path)));
+          const files: MarkdownFileResponse[] = [];
+          for (const note of currentSnapshots) {
+            if (!note.filePath || note.dirty) continue;
+            const path = normalizeFilePath(note.filePath);
+            const originalPath = renameRollbackError
+              ? rebaseVaultRelativePath(path, normalizeFilePath(nextPath), oldEntryPath) : path;
+            if (!affectedPaths.has(originalPath) && !isSameOrChildPath(originalPath, oldEntryPath)) continue;
             try {
-              await openMarkdownFile(activePath, { skipUnsavedCheck: true });
+              files.push(await readMarkdownFile(path));
             } catch (reloadError) {
-              console.error("Failed to reload an incompletely rolled-back active note", reloadError);
+              console.error("Failed to read an incompletely rolled-back note", reloadError);
             }
           }
+          useAppStore.setState((current) => current.vaultRoot !== vaultRoot ? {} : ({
+            notes: notesAfterEntryRename(current.notes, oldEntryPath, oldEntryPath, currentSnapshots, files),
+          }));
         }
+        if (useAppStore.getState().vaultRoot !== vaultRoot) return;
 
         const rootCause = error instanceof FileRewriteTransactionError ? error.causeError : error;
         const message = rollbackIncomplete
@@ -2800,48 +3003,25 @@ export default function App() {
       }
     }
 
-    if (updatedFiles.length) {
-      const updatedFilesByPath = new Map(updatedFiles.map((file) => [normalizeFilePath(file.path), file]));
-      setNotes((currentNotes) => currentNotes.map((note) => {
-        if (!note.filePath || note.dirty) return note;
-        const updatedFile = updatedFilesByPath.get(normalizeFilePath(note.filePath));
-        if (!updatedFile) return note;
-        const nextNote = createFileNote(updatedFile);
-        return {
-          ...nextNote,
-          id: note.id,
-          createdAt: note.createdAt,
-        };
-      }));
-    }
-
-    try {
-      deleteVaultIndexOverrides(vaultIndexFileOverridesRef.current, vaultRoot, entry.path);
-      vaultTagSearchCacheRef.current.clear();
-      vaultTagSearchPendingRef.current.clear();
-      await loadVaultDirectory(parentVaultDir(entry.relativePath));
-      await refreshVaultIndex(vaultRoot);
-      setSelectedVaultEntryPath((current) => current === null ? null : rebaseVaultRelativePath(current, entry.relativePath, nextRelativePath));
-      if (entry.kind === "directory") {
-        setSelectedVaultDir(rebaseVaultRelativePath(selectedVaultDir, entry.relativePath, nextRelativePath));
-        setExpandedDirs((current) => new Set(Array.from(current, (path) => (
-          rebaseVaultRelativePath(path, entry.relativePath, nextRelativePath)
-        ))));
-        setNotes((currentNotes) => currentNotes.map((note) => (
-          note.filePath && isSameOrChildPath(note.filePath, oldEntryPath)
-            ? { ...note, filePath: rebaseVaultRelativePath(normalizeFilePath(note.filePath), oldEntryPath, normalizeFilePath(nextPath)) }
-            : note
-        )));
-      }
-      if (activeNote.filePath && isSameOrChildPath(activeNote.filePath, oldEntryPath)) {
-        const activePath = entry.kind === "directory"
-          ? rebaseVaultRelativePath(normalizeFilePath(activeNote.filePath), oldEntryPath, normalizeFilePath(nextPath))
-          : nextPath;
-        await openMarkdownFile(activePath, { skipUnsavedCheck: true });
-      }
-    } catch (error) {
-      console.error("Failed to refresh renamed vault entry", error);
-      setVaultError(t.errors.renameFailed);
+    if (useAppStore.getState().vaultRoot !== vaultRoot) return;
+    useAppStore.setState((current) => current.vaultRoot !== vaultRoot ? {} : ({
+      notes: notesAfterEntryRename(current.notes, oldEntryPath, normalizeFilePath(nextPath), snapshots, updatedFiles),
+      selectedVaultDir: rebaseVaultRelativePath(current.selectedVaultDir, entry.relativePath, nextRelativePath),
+      expandedDirs: new Set(Array.from(current.expandedDirs, (path) => (
+        rebaseVaultRelativePath(path, entry.relativePath, nextRelativePath)
+      ))),
+    }));
+    setSelectedVaultEntryPath((current) => current === null ? null : rebaseVaultRelativePath(current, entry.relativePath, nextRelativePath));
+    deleteVaultIndexOverrides(vaultIndexFileOverridesRef.current, vaultRoot, entry.path);
+    vaultTagSearchCacheRef.current.clear();
+    vaultTagSearchPendingRef.current.clear();
+    const directory = await loadVaultDirectory(parentVaultDir(entry.relativePath), vaultRoot);
+    const index = await refreshVaultIndex(vaultRoot);
+    if (useAppStore.getState().vaultRoot !== vaultRoot) return;
+    if (!directory || (!index && useAppStore.getState().vaultIndexStatus === "error")) {
+      vaultEntryRefreshTargetRef.current = { root: vaultRoot, path: parentVaultDir(entry.relativePath) };
+      setVaultError(t.errors.entryRefreshFailed);
+      setToastMessage(t.errors.entryRefreshFailed, "error");
       return;
     }
 
@@ -2850,21 +3030,19 @@ export default function App() {
       setToastMessage(t.status.linksUpdated(updatedLinkCount));
     }
   }, [
-    activeNote.filePath,
     loadVaultDirectory,
-    notes,
-    openMarkdownFile,
     refreshVaultIndex,
-    selectedVaultDir,
-    setSelectedVaultDir,
-    setNotes,
     showChoiceDialog,
     showInputDialog,
     showMessageDialog,
     t.errors.linkUpdateFailed,
+    t.errors.linkSourceChanged,
+    t.errors.invalidVaultEntryName,
+    t.errors.vaultEntryAlreadyExists,
     t.errors.linkUpdateRollbackFailed,
     t.errors.linkUpdateRolledBack,
     t.errors.renameFailed,
+    t.errors.entryRefreshFailed,
     t.errors.saveBeforeLinkUpdate,
     t.errors.saveBeforeRename,
     t.prompts.rename,
@@ -2873,48 +3051,67 @@ export default function App() {
     t.prompts.unsavedChangesTitle,
     t.prompts.updateLinksAction,
     t.prompts.updateLinksHint,
+    t.prompts.linkIndexIncomplete,
     t.prompts.updateLinksMessage,
     t.prompts.updateLinksTitle,
     t.status.linksUpdated,
-    vaultIndex,
     vaultRoot,
+    vaultTree,
   ]);
 
   const handleDeleteVaultEntry = useCallback(async (entry: VaultTreeEntry) => {
     if (!vaultRoot || !entry.relativePath) return;
+    if (useAppStore.getState().notes.some((note) => note.dirty && isSameOrChildPath(note.filePath, entry.path))) {
+      await showMessageDialog(t.prompts.unsavedChangesTitle, t.errors.saveBeforeDelete);
+      return;
+    }
     const confirmed = await showConfirmDialog(t.prompts.deleteAction, t.prompts.deleteEntry(entry.name), true);
-    if (!confirmed) return;
+    if (!confirmed || useAppStore.getState().vaultRoot !== vaultRoot) return;
 
-    deleteVaultEntry(vaultRoot, entry.relativePath)
-      .then(async () => {
-        deleteVaultIndexOverrides(vaultIndexFileOverridesRef.current, vaultRoot, entry.path);
-        vaultTagSearchCacheRef.current.clear();
-        vaultTagSearchPendingRef.current.clear();
-        await loadVaultDirectory(parentVaultDir(entry.relativePath));
-        await refreshVaultIndex(vaultRoot);
-        setSelectedVaultEntryPath((current) => current !== null && isSameOrChildPath(current, entry.relativePath)
-          ? parentVaultDir(entry.relativePath) : current);
-        if (entry.kind === "directory") {
-          setSelectedVaultDir(isSameOrChildPath(selectedVaultDir, entry.relativePath)
-            ? parentVaultDir(entry.relativePath) : selectedVaultDir);
-          setExpandedDirs((current) => new Set(Array.from(current).filter((path) => (
-            !isSameOrChildPath(path, entry.relativePath)
-          ))));
-        }
-        setNotes((current) => current.filter((note) => !isSameOrChildPath(note.filePath, entry.path)));
-        if (isSameOrChildPath(activeNote.filePath, entry.path)) {
-          const emptyNote = createEmptyNote();
-          setNotes([emptyNote]);
-          setActiveNoteId(emptyNote.id);
-          setLastOpenedFile(null);
-          persistVaultPatch({ lastOpenedFile: null });
-        }
-      })
-      .catch((error) => {
-        console.error("Failed to delete vault entry", error);
-        setVaultError(t.errors.deleteFailed);
-      });
-  }, [activeNote.filePath, loadVaultDirectory, persistVaultPatch, refreshVaultIndex, selectedVaultDir, setSelectedVaultDir, showConfirmDialog, t.errors.deleteFailed, t.prompts, vaultRoot]);
+    try {
+      await deleteVaultEntry(vaultRoot, entry.relativePath);
+    } catch (error) {
+      console.error("Failed to delete vault entry", error);
+      if (useAppStore.getState().vaultRoot !== vaultRoot) return;
+      setVaultError(t.errors.deleteFailed);
+      setToastMessage(`${t.errors.deleteFailed}: ${readableError(error)}`);
+      return;
+    }
+    if (useAppStore.getState().vaultRoot !== vaultRoot) return;
+    let recoveredDraft = false;
+    useAppStore.setState((current) => {
+      if (current.vaultRoot !== vaultRoot) return {};
+      const result = notesAfterEntryDeletion(current.notes, current.activeNoteId, entry.path);
+      recoveredDraft = result.recoveredDraft;
+      return {
+        notes: result.notes,
+        activeNoteId: result.activeNoteId,
+        vaultWorkspace: {
+          ...current.vaultWorkspace,
+          lastOpenedFile: isSameOrChildPath(current.vaultWorkspace.lastOpenedFile ?? undefined, entry.path) ? null : current.vaultWorkspace.lastOpenedFile,
+          recentFiles: current.vaultWorkspace.recentFiles.filter((path) => !isSameOrChildPath(path, entry.path)),
+        },
+        lastOpenedFile: isSameOrChildPath(current.lastOpenedFile ?? undefined, entry.path) ? null : current.lastOpenedFile,
+        selectedVaultDir: isSameOrChildPath(current.selectedVaultDir, entry.relativePath)
+          ? parentVaultDir(entry.relativePath) : current.selectedVaultDir,
+        expandedDirs: new Set(Array.from(current.expandedDirs).filter((path) => !isSameOrChildPath(path, entry.relativePath))),
+      };
+    });
+    setSelectedVaultEntryPath((current) => current !== null && isSameOrChildPath(current, entry.relativePath)
+      ? parentVaultDir(entry.relativePath) : current);
+    if (recoveredDraft) setToastMessage(t.status.deletedDraftRecovered);
+    deleteVaultIndexOverrides(vaultIndexFileOverridesRef.current, vaultRoot, entry.path);
+    vaultTagSearchCacheRef.current.clear();
+    vaultTagSearchPendingRef.current.clear();
+    const directory = await loadVaultDirectory(parentVaultDir(entry.relativePath), vaultRoot);
+    const index = await refreshVaultIndex(vaultRoot);
+    if (useAppStore.getState().vaultRoot !== vaultRoot) return;
+    if (!directory || (!index && useAppStore.getState().vaultIndexStatus === "error")) {
+      vaultEntryRefreshTargetRef.current = { root: vaultRoot, path: parentVaultDir(entry.relativePath) };
+      setVaultError(t.errors.entryRefreshFailed);
+      setToastMessage(recoveredDraft ? `${t.status.deletedDraftRecovered} ${t.errors.entryRefreshFailed}` : t.errors.entryRefreshFailed);
+    }
+  }, [loadVaultDirectory, refreshVaultIndex, showConfirmDialog, showMessageDialog, t.errors.deleteFailed, t.errors.entryRefreshFailed, t.errors.saveBeforeDelete, t.prompts, t.status.deletedDraftRecovered, vaultRoot]);
 
   const runEditorCommand = useCallback((action: EditorCommandAction, payload?: string, alt?: string) => {
     if (!activeNote) return;
@@ -3193,11 +3390,50 @@ export default function App() {
 
   useEffect(() => {
     if (!vaultQuickstartOpen) return undefined;
+    const previousFocus = document.activeElement;
+    const panel = document.querySelector<HTMLElement>(".quickstart-panel");
+    const frame = panel?.querySelector("iframe");
+    let frameWindow: Window | null = null;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setVaultQuickstartOpen(false);
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        setVaultQuickstartOpen(false);
+      }
+      if (event.key !== "Tab" || !panel) return;
+      const selector = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), summary, [tabindex="0"]';
+      const controls = [
+        ...panel.querySelectorAll<HTMLElement>(selector),
+        ...(frame?.contentDocument?.querySelectorAll<HTMLElement>(selector) ?? []),
+      ].filter((element) => element.getClientRects().length > 0);
+      if (!controls.length) return;
+      const active = document.activeElement === frame ? frame?.contentDocument?.activeElement : document.activeElement;
+      const index = controls.findIndex((element) => element === active);
+      const next = event.shiftKey
+        ? (index <= 0 ? controls.length - 1 : index - 1)
+        : (index + 1) % controls.length;
+      event.preventDefault();
+      controls[next].focus();
     };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    const bindFrame = () => {
+      frameWindow?.removeEventListener("keydown", handleKeyDown, true);
+      frameWindow = frame?.contentWindow ?? null;
+      frameWindow?.addEventListener("keydown", handleKeyDown, true);
+    };
+    panel?.querySelector<HTMLButtonElement>(".quickstart-close")?.focus();
+    window.addEventListener("keydown", handleKeyDown, true);
+    frame?.addEventListener("load", bindFrame);
+    bindFrame();
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown, true);
+      frame?.removeEventListener("load", bindFrame);
+      frameWindow?.removeEventListener("keydown", handleKeyDown, true);
+      if (previousFocus instanceof HTMLElement && previousFocus !== document.body && previousFocus.isConnected) {
+        previousFocus.focus();
+      } else {
+        document.querySelector<HTMLButtonElement>(".main-menu .menu-root:last-child button")?.focus();
+      }
+    };
   }, [vaultQuickstartOpen]);
 
   const dispatchCommand = useCallback(async (commandId: string) => {
@@ -3370,7 +3606,7 @@ export default function App() {
         if (!disposed) {
           setSaveError(t.errors.workingCopyLoadFailed);
           setSaveStatus("error");
-          setToastMessage(t.errors.workingCopyLoadFailed);
+          setToastMessage(t.errors.workingCopyLoadFailed, "error");
         }
       } finally {
         if (!disposed) setWorkingCopyChecked(true);
@@ -3412,11 +3648,6 @@ export default function App() {
     if (checkedInitialOpenFileRef.current) return;
     checkedInitialOpenFileRef.current = true;
 
-    if (restoredStandaloneFileRef.current) {
-      setInitialOpenFileChecked(true);
-      return;
-    }
-
     if (!isTauriRuntime()) {
       setInitialOpenFileChecked(true);
       return;
@@ -3425,9 +3656,16 @@ export default function App() {
     let cancelled = false;
 
     void (async () => {
+      let attemptedXmind = false;
       try {
         const initialFile = await readInitialOpenFile();
         if (cancelled || !initialFile) return;
+        attemptedXmind = pathExtension(initialFile) === "xmind";
+        if (restoredStandaloneFileRef.current && !attemptedXmind) return;
+        if (attemptedXmind) {
+          await openXmindFile(initialFile);
+          return;
+        }
 
         restoredVaultRef.current = true;
         restoredStandaloneFileRef.current = true;
@@ -3452,7 +3690,7 @@ export default function App() {
       } catch (error) {
         console.error("Failed to open startup file", error);
         if (!cancelled) {
-          setSaveError(t.errors.openFileFailed);
+          setSaveError(attemptedXmind ? t.errors.importXmindFailed : t.errors.openFileFailed);
           setSaveStatus("error");
         }
       } finally {
@@ -3465,6 +3703,7 @@ export default function App() {
     };
   }, [
     openMarkdownFile,
+    openXmindFile,
     setExpandedDirs,
     setSaveError,
     setSaveStatus,
@@ -3477,6 +3716,7 @@ export default function App() {
     setVaultRoot,
     setVaultTree,
     t.errors.openFileFailed,
+    t.errors.importXmindFailed,
     workingCopyChecked,
   ]);
 
@@ -3510,6 +3750,17 @@ export default function App() {
     });
   }, [activateVault, initialOpenFileChecked, t.errors.recoveryPaused, t.errors.recoveryPausedLabel, t.errors.restoreVaultFailed, vaultRecoveryBlocked, vaultRoot]);
 
+  const sidebarSessions = useRef(new Map<string, SidebarSession>());
+  const sidebarSignalsRef = useRef({ focus: sidebarSearchFocusSignal, navigation: sidebarSearchNavigation.signal });
+  sidebarSignalsRef.current = { focus: sidebarSearchFocusSignal, navigation: sidebarSearchNavigation.signal };
+  const currentSidebarSession = useMemo(() => {
+    const session = sidebarSession(sidebarSessions.current, vaultRoot);
+    // A workspace switch restores context, not commands issued in another workspace.
+    session.focusSignal = sidebarSignalsRef.current.focus;
+    session.navigationSignal = sidebarSignalsRef.current.navigation;
+    return session;
+  }, [vaultRoot]);
+
   const settingsToPersist = useMemo<AppSettings>(() => ({
       editorModePreferenceVersion: defaultSettings.editorModePreferenceVersion,
       theme,
@@ -3531,6 +3782,11 @@ export default function App() {
       editorCjkFont: normalizeEditorFontFamily(editorCjkFont, defaultSettings.editorCjkFont),
       editorFontSize,
       editorLineHeight,
+      editorListStyle,
+      editorMeasure,
+      editorWidthMode,
+      editorDecoration,
+      editorScrollMode,
       editorTabSize,
       editorLeftGap,
       uiScale,
@@ -3559,6 +3815,11 @@ export default function App() {
     editorLatinFont,
     editorLeftGap,
     editorLineHeight,
+    editorListStyle,
+    editorMeasure,
+    editorWidthMode,
+    editorDecoration,
+    editorScrollMode,
     editorTabSize,
     imageAttachmentFolder,
     imagePathStyle,
@@ -3610,7 +3871,7 @@ export default function App() {
     configureGlobalRevealShortcut(globalRevealShortcut).catch((error) => {
       if (!disposed) {
         console.warn("Failed to configure global reveal shortcut", error);
-        setToastMessage(t.status.globalShortcutFailed);
+        setToastMessage(t.status.globalShortcutFailed, "error");
       }
     });
 
@@ -3632,7 +3893,7 @@ export default function App() {
     ).catch((error) => {
       if (!disposed) {
         console.warn("Failed to configure global quick note shortcut", error);
-        setToastMessage(t.status.globalShortcutFailed);
+        setToastMessage(t.status.globalShortcutFailed, "error");
       }
     });
     return () => {
@@ -3640,11 +3901,6 @@ export default function App() {
     };
   }, [globalQuickNoteShortcut, quickNoteShowInTaskbar, t.status.globalShortcutFailed]);
 
-  useEffect(() => {
-    if (!toastMessage) return undefined;
-    const timeout = window.setTimeout(() => setToastMessage(null), 2600);
-    return () => window.clearTimeout(timeout);
-  }, [toastMessage]);
 
   useEffect(() => {
     if (demoVaultMode || !activeNote.filePath) return undefined;
@@ -3768,7 +4024,8 @@ export default function App() {
     if (!appDialog || appDialog.kind !== "input") return undefined;
     const frame = window.requestAnimationFrame(() => {
       appDialogInputRef.current?.focus();
-      appDialogInputRef.current?.select();
+      if (appDialogSelectionEndRef.current === null) appDialogInputRef.current?.select();
+      else appDialogInputRef.current?.setSelectionRange(0, appDialogSelectionEndRef.current);
     });
 
     return () => window.cancelAnimationFrame(frame);
@@ -3861,10 +4118,12 @@ export default function App() {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.target instanceof Element && event.target.closest(".cloud-dialog")) return;
       if (isRecordingShortcutTarget(event.target)) return;
 
       if (event.key === "Escape") {
         if (contextMenu) {
+          if (event.target instanceof Element && event.target.closest('.app-context-menu')) return;
           closeContextMenu();
           return;
         }
@@ -3880,9 +4139,16 @@ export default function App() {
       const key = shortcutFromEvent(event);
       if (!key) return;
 
+      if (event.target instanceof Element && event.target.closest(".mindmap-code-preview")
+        && ["Ctrl+A", "Meta+A", "Ctrl+C", "Meta+C"].includes(key)) return;
+
       const formTarget = isFormTarget(event.target);
       const editorTextControlTarget = isEditorTarget(event.target);
       const shortcut = shortcuts.find((item) => item.enabled && item.currentKeys.includes(key));
+      // The canvas owns these keys. Dispatching here in capture phase would
+      // also reach its React handler and undo/redo the same buffer twice.
+      if (!formTarget && event.target instanceof Element && event.target.closest(".mindmap-stage")
+        && ["Ctrl+Z", "Meta+Z", "Ctrl+Shift+Z", "Meta+Shift+Z", "Ctrl+Y", "Meta+Y"].includes(key)) return;
       const isDefaultFindKey = key === "Ctrl+F" || key === "Meta+F";
       const isFindCommand = shortcut?.commandId === "edit.find" || (isDefaultFindKey && !shortcut);
       const webviewAction = webviewShortcutAction(key);
@@ -4033,7 +4299,7 @@ export default function App() {
       attempts += 1;
       if (attempts >= 12) {
         pendingHeadingRef.current = null;
-        setToastMessage(t.status.linkOpenFailed);
+        setToastMessage(t.status.linkOpenFailed, "error");
         return;
       }
 
@@ -4065,7 +4331,7 @@ export default function App() {
       attempts += 1;
       if (attempts >= 150) {
         setPendingSourceLocation(null);
-        setToastMessage(t.status.linkOpenFailed);
+        setToastMessage(t.status.linkOpenFailed, "error");
         return;
       }
 
@@ -4130,7 +4396,7 @@ export default function App() {
     } catch (error) {
       console.error("Failed to create unresolved link target", error);
       setVaultError(t.errors.createFileFailed);
-      setToastMessage(`${t.errors.createFileFailed}: ${readableError(error)}`);
+      setToastMessage(`${t.errors.createFileFailed}: ${readableError(error)}`, "error");
     }
   }, [
     applyOpenedFile,
@@ -4169,7 +4435,7 @@ export default function App() {
       if (String(error).toLowerCase().includes("already exists")) return returnTarget;
       console.error("Failed to create wiki link target", error);
       setVaultError(t.errors.createFileFailed);
-      setToastMessage(`${t.errors.createFileFailed}: ${readableError(error)}`);
+      setToastMessage(`${t.errors.createFileFailed}: ${readableError(error)}`, "error");
       return null;
     }
   }, [
@@ -4184,7 +4450,7 @@ export default function App() {
   ]);
 
   const showLinkOpenFailedToast = useCallback(() => {
-    setToastMessage(t.status.linkOpenFailed);
+    setToastMessage(t.status.linkOpenFailed, "error");
   }, [t.status.linkOpenFailed]);
 
   const handleEditorLinkOpen = useCallback((href: string) => {
@@ -4221,6 +4487,15 @@ export default function App() {
     const targetHeading = headingFromLinkTarget(target);
 
     if (target.startsWith("#")) {
+      if (target.startsWith("#serein-topic-")) {
+        const topic = parseMarkdownMindmap(activeNote.markdown).nodes.find(node => {
+          const id = xmindMetadata(node.bodyMarkdown)?.id;
+          return id && `#${xmindTopicAnchor(id)}` === target;
+        });
+        if (topic) runEditorCommand("revealSourceRange", String(topic.contentFrom), String(topic.contentTo));
+        else showLinkOpenFailedToast();
+        return true;
+      }
       if (!targetHeading || !scrollToHeading(targetHeading)) {
         showLinkOpenFailedToast();
       }
@@ -4315,43 +4590,61 @@ export default function App() {
       showLinkOpenFailedToast();
     });
     return true;
-  }, [activeNote.filePath, handleOpenAmbiguousLink, openMarkdownFile, scrollToHeading, showLinkOpenFailedToast, vaultIndex, vaultRoot]);
+  }, [activeNote.filePath, activeNote.markdown, handleOpenAmbiguousLink, openMarkdownFile, runEditorCommand, scrollToHeading, showLinkOpenFailedToast, vaultIndex, vaultRoot]);
 
-  const handleFloatingPanelPointerDown = useCallback((event: ReactPointerEvent<HTMLElement>) => {
-    if (event.button !== 0) return;
-    if (event.target instanceof HTMLElement && event.target.closest("button")) return;
-
-    event.preventDefault();
-    const startX = event.clientX;
-    const startY = event.clientY;
-    const startPosition = floatingPanelPosition;
-    const previousCursor = document.body.style.cursor;
-    const previousUserSelect = document.body.style.userSelect;
-    document.body.style.cursor = "move";
-    document.body.style.userSelect = "none";
-
-    const handlePointerMove = (moveEvent: PointerEvent) => {
-      const maxX = Math.max(window.innerWidth - 320, 12);
-      const maxY = Math.max(window.innerHeight - 220, 72);
-      setFloatingPanelPosition({
-        x: Math.min(Math.max(startPosition.x + moveEvent.clientX - startX, 12), maxX),
-        y: Math.min(Math.max(startPosition.y + moveEvent.clientY - startY, 72), maxY),
+  const floatingDragCleanupRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => floatingDragCleanupRef.current?.(), []);
+  useEffect(() => {
+    if (!knowledgePanelFloating) { floatingDragCleanupRef.current?.(); return; }
+    const panel = document.querySelector<HTMLElement>('.floating-knowledge-panel');
+    if (!panel) return;
+    const clamp = () => {
+      const bounds = { width: panel.offsetWidth, height: panel.offsetHeight };
+      setFloatingPanelPosition(current => {
+        const x = Math.max(8, Math.min(current.x, window.innerWidth - bounds.width - 8));
+        const y = Math.max(56, Math.min(current.y, window.innerHeight - Math.min(bounds.height, window.innerHeight - 68) - 8));
+        return x === current.x && y === current.y ? current : { x, y };
       });
     };
-
-    const handlePointerUp = () => {
-      document.body.style.cursor = previousCursor;
-      document.body.style.userSelect = previousUserSelect;
-      window.removeEventListener("pointermove", handlePointerMove);
-      window.removeEventListener("pointerup", handlePointerUp);
+    const observer = new ResizeObserver(clamp);
+    observer.observe(panel); window.addEventListener('resize', clamp); clamp();
+    return () => { observer.disconnect(); window.removeEventListener('resize', clamp); };
+  }, [knowledgePanelFloating, setFloatingPanelPosition]);
+  const handleFloatingPanelPointerDown = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    if (event.button !== 0 || event.target instanceof Element && event.target.closest("button")) return;
+    floatingDragCleanupRef.current?.();
+    event.preventDefault();
+    const startX = event.clientX, startY = event.clientY;
+    const startPosition = floatingPanelPosition;
+    const panel = event.currentTarget.closest<HTMLElement>('.floating-knowledge-panel');
+    const previousCursor = document.body.style.cursor, previousUserSelect = document.body.style.userSelect;
+    document.body.style.cursor = "move"; document.body.style.userSelect = "none";
+    const move = (moveEvent: PointerEvent) => {
+      const bounds = panel ? { width: panel.offsetWidth, height: panel.offsetHeight } : null;
+      setFloatingPanelPosition({
+        x: Math.max(8, Math.min(startPosition.x + moveEvent.clientX - startX, window.innerWidth - (bounds?.width ?? 360) - 8)),
+        y: Math.max(56, Math.min(startPosition.y + moveEvent.clientY - startY, window.innerHeight - (bounds?.height ?? 220) - 8)),
+      });
     };
-
-    window.addEventListener("pointermove", handlePointerMove);
-    window.addEventListener("pointerup", handlePointerUp);
-  }, [floatingPanelPosition]);
+    const finish = () => {
+      document.body.style.cursor = previousCursor; document.body.style.userSelect = previousUserSelect;
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', finish);
+      window.removeEventListener('pointercancel', finish); window.removeEventListener('blur', finish);
+      document.removeEventListener('visibilitychange', visibility); window.removeEventListener('keydown', escape);
+      floatingDragCleanupRef.current = null;
+    };
+    const visibility = () => { if (document.hidden) finish(); };
+    const escape = (keyEvent: KeyboardEvent) => { if (keyEvent.key === 'Escape') finish(); };
+    floatingDragCleanupRef.current = finish;
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish); window.addEventListener('blur', finish);
+    document.addEventListener('visibilitychange', visibility); window.addEventListener('keydown', escape);
+  }, [floatingPanelPosition, setFloatingPanelPosition]);
 
   const handleSidebarPointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     event.preventDefault();
+    const shell = appShellRef.current;
+    if (shell) shell.dataset.resizing = "true";
     const startX = event.clientX;
     const startWidth = sidebarWidth;
     const previousCursor = document.body.style.cursor;
@@ -4364,18 +4657,25 @@ export default function App() {
     };
 
     const handlePointerUp = () => {
+      if (shell) delete shell.dataset.resizing;
       document.body.style.cursor = previousCursor;
       document.body.style.userSelect = previousUserSelect;
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerUp);
+      window.removeEventListener("blur", handlePointerUp);
     };
 
     window.addEventListener("pointermove", handlePointerMove);
     window.addEventListener("pointerup", handlePointerUp);
+    window.addEventListener("pointercancel", handlePointerUp);
+    window.addEventListener("blur", handlePointerUp);
   }, [sidebarWidth]);
 
   const handleRightPanelPointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     event.preventDefault();
+    const shell = appShellRef.current;
+    if (shell) shell.dataset.resizing = "true";
     const startX = event.clientX;
     const startWidth = rightPanelWidth;
     const previousCursor = document.body.style.cursor;
@@ -4388,14 +4688,19 @@ export default function App() {
     };
 
     const handlePointerUp = () => {
+      if (shell) delete shell.dataset.resizing;
       document.body.style.cursor = previousCursor;
       document.body.style.userSelect = previousUserSelect;
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerUp);
+      window.removeEventListener("blur", handlePointerUp);
     };
 
     window.addEventListener("pointermove", handlePointerMove);
     window.addEventListener("pointerup", handlePointerUp);
+    window.addEventListener("pointercancel", handlePointerUp);
+    window.addEventListener("blur", handlePointerUp);
   }, [rightPanelWidth]);
 
   const handleCenterGraphPointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
@@ -4531,7 +4836,7 @@ export default function App() {
           onSelect: () => {
             openExternalTarget(containingFolderPath(entry.path)).catch((error) => {
               console.error("Failed to open containing folder", error);
-              setToastMessage(t.status.openFolderFailed);
+              setToastMessage(t.status.openFolderFailed, "error");
             });
           },
         } : null,
@@ -4574,7 +4879,7 @@ export default function App() {
             if (!filePath) return;
             openExternalTarget(containingFolderPath(filePath)).catch((error) => {
               console.error("Failed to open containing folder", error);
-              setToastMessage(t.status.openFolderFailed);
+              setToastMessage(t.status.openFolderFailed, "error");
             });
           },
         },
@@ -4595,7 +4900,12 @@ export default function App() {
         commandMenuItem("format.italic", "italic"),
         commandMenuItem("format.inlineCode", "code"),
         commandMenuItem("format.link", "link"),
-        commandMenuItem("paragraph.bulletList", "list", { separatorBefore: true }),
+        commandMenuItem("paragraph.heading1", "text", { separatorBefore: true }),
+        commandMenuItem("paragraph.heading2", "text"),
+        commandMenuItem("paragraph.heading3", "text"),
+        commandMenuItem("paragraph.text", "text"),
+        commandMenuItem("paragraph.codeBlock", "code"),
+        commandMenuItem("paragraph.bulletList", "list"),
         commandMenuItem("paragraph.orderedList", "orderedList"),
         commandMenuItem("paragraph.blockquote", "quote"),
         commandMenuItem("paragraph.table", "table"),
@@ -4645,14 +4955,20 @@ export default function App() {
     setSaveStatus("idle");
   }, [confirmDiscardUnsavedChanges, persistVaultPatch, setActiveNoteId, setLastOpenedFile, setNotes, setSaveError, setSaveStatus]);
 
+  const openTaskDocument = useCallback(async (path: string) => { await openMarkdownFile(path); }, [openMarkdownFile]);
+
   return (
     <div
       ref={appShellRef}
       className="desktop-shell"
       data-theme={theme}
+      data-list-style={editorListStyle}
+      data-editor-decoration={editorDecoration}
       data-density={uiDensity}
       data-sidebar={sidebarVisible ? "visible" : "hidden"}
       data-right-panel={rightPanelVisible && !knowledgePanelFloating ? "visible" : "hidden"}
+      onPointerDownCapture={(event) => { event.currentTarget.dataset.input = "pointer"; }}
+      onKeyDownCapture={(event) => { event.currentTarget.dataset.input = "keyboard"; }}
       onContextMenu={handleShellContextMenu}
       style={{
         "--sidebar-width": `${sidebarWidth}px`,
@@ -4662,9 +4978,23 @@ export default function App() {
         "--editor-font-cjk": quoteCssFontFamily(normalizeEditorFontFamily(editorCjkFont, defaultSettings.editorCjkFont)),
         "--editor-font-size": `${editorFontSize}px`,
         "--editor-line-height": String(editorLineHeight),
+        "--editor-measure": editorWidthMode === "reading" && editorMeasure ? `${editorMeasure}em` : "100000px",
         "--editor-left-gap": `${editorLeftGap}px`,
       } as CSSProperties}
     >
+      <TaskHub english={language === "en-US"} onOpenDocument={openTaskDocument} />
+      <WorkspaceHub root={vaultRoot} english={language === "en-US"}
+        onOpen={async (root) => {
+          if (!await confirmDiscardUnsavedChanges()) return false;
+          await activateVault(root);
+          return true;
+        }}
+        onCloseWorkspace={async () => {
+          if (!await confirmDiscardUnsavedChanges()) return false;
+          await clearVaultState({ skipUnsavedCheck: true });
+          return true;
+        }}
+      />
       <WindowChrome
         t={t}
         menuBarRef={menuBarRef}
@@ -4672,23 +5002,23 @@ export default function App() {
         commands={commands}
         shortcuts={shortcuts}
         saveStatus={saveStatus}
+        dirty={!!activeNote.dirty}
+        english={language === "en-US"}
         saveError={saveError}
         savedAt={savedAt}
         hasActiveDocument={hasActiveDocument}
-        documentViewMode={documentViewMode}
         windowActionPending={windowActionPending}
         onChromeMouseDown={handleChromeDragMouseDown}
         onChromeDoubleClick={handleChromeDoubleClick}
         onWindowAction={handleWindowAction}
         onOpenMenu={setOpenMenuId}
         onDispatchCommand={dispatchCommand}
-        onDocumentViewModeChange={setDocumentViewMode}
       />
 
       <WorkspaceRibbon
+        taskControl={<TaskNotifications english={language === "en-US"} onNotice={setToastMessage} />}
         sidebarVisible={sidebarVisible}
         rightPanelVisible={rightPanelVisible}
-        vaultMode={vaultMode}
         graphOpen={centerGraphOpen}
         labels={t.ribbon}
         onToggleSidebar={() => setSidebarVisible((visible) => !visible)}
@@ -4697,7 +5027,7 @@ export default function App() {
           setRightPanelVisible((visible) => !visible);
         }}
         onCreateNote={() => dispatchCommand("file.new")}
-        onOpenVault={() => dispatchCommand("file.openVault")}
+        onOpenVault={openWorkspaces}
         onOpenQuickOpen={openQuickOpen}
         onOpenCommandPalette={() => setPaletteMode("command")}
         onOpenSettings={() => {
@@ -4714,9 +5044,13 @@ export default function App() {
         onOpenSearchPanel={openSidebarSearch}
       />
 
-      {sidebarVisible ? (
-        <VaultSidebar
+      <CollapsibleRail visible={sidebarVisible} side="left">
+        <VaultSidebar key={vaultRoot ?? "local"}
+          session={currentSidebarSession}
+          workspaceControl={renderRoot => <WorkspaceButton root={vaultRoot} english={language === "en-US"} renderRoot={renderRoot}
+            onOpen={async root => { if (!await confirmDiscardUnsavedChanges()) return false; await activateVault(root); return true; }} />}
           t={t}
+          english={language === "en-US"}
           tab={leftPanelTab}
           vaultMode={vaultMode}
           vaultRoot={vaultRoot}
@@ -4725,6 +5059,7 @@ export default function App() {
           vaultIndexStatus={vaultIndexStatus}
           activeIndexedFile={activeIndexedFile}
           vaultError={vaultError}
+          onRetryVaultRefresh={vaultError === t.errors.entryRefreshFailed && vaultEntryRefreshTargetRef.current?.root === vaultRoot ? retryVaultEntryRefresh : undefined}
           vaultRecoveryBlocked={vaultRecoveryBlocked}
           tagFeaturesEnabled={tagFeaturesEnabled}
           expandedDirs={expandedDirs}
@@ -4766,9 +5101,6 @@ export default function App() {
           onSelectNote={setActiveNoteId}
           onReturnToEditor={focusActiveEditor}
         />
-      ) : null}
-
-      {sidebarVisible ? (
         <div
           className="sidebar-resizer"
           role="separator"
@@ -4776,9 +5108,14 @@ export default function App() {
           aria-label={t.sidebar.resizeSidebar}
           onPointerDown={handleSidebarPointerDown}
         />
-      ) : null}
+      </CollapsibleRail>
 
       <WorkspaceCenter
+        viewMode={documentViewMode}
+        modeLabels={t.modeNames}
+        onModeChange={setDocumentViewMode}
+        documentProperties={showFrontmatterTagRow && hasActiveDocument ? <DocumentPropertiesPopover key={activeNote.id}
+          note={activeNote} english={language === "en-US"} readEditor={() => ({ noteId: activeNoteRef.current.id, api: editorApiRef.current })} /> : null}
         title={activeNote.title}
         filePath={activeNote.filePath ?? null}
         dirty={Boolean(activeNote.dirty)}
@@ -4787,10 +5124,14 @@ export default function App() {
         activeView={centerGraphOpen ? centerView : "markdown"}
         graphTitle={t.knowledge.graph}
         editorStatus={(
-          showEditorStatusOverlay ? (
+          showEditorStatusOverlay && documentViewMode !== "mindmap" ? (
             <WorkspaceEditorStatusBar
               editorMode={documentViewMode}
               modeLabel={t.modeNames[documentViewMode]}
+              english={language === "en-US"}
+              characters={hasActiveDocument ? textStats.characters : 0}
+              words={hasActiveDocument ? textStats.words : 0}
+              lines={hasActiveDocument ? lineCount : 0}
             />
           ) : null
         )}
@@ -4824,6 +5165,7 @@ export default function App() {
         onFileContextMenu={handleActiveFileContextMenu}
       >
         <EditorWorkspace
+          onApiChange={api => { editorApiRef.current = api; }}
           t={t}
           activeNote={activeNote}
           hasActiveDocument={hasActiveDocument}
@@ -4834,11 +5176,13 @@ export default function App() {
           viewMode={documentViewMode}
           onViewModeChange={setDocumentViewMode}
           onMarkdownChange={handleMarkdownChange}
-          onNotice={setToastMessage}
+          onNotice={message => setToastMessage(message, "error")}
           onOpenLink={handleEditorLinkOpen}
           onCreateWikiLink={handleCreateWikiLinkTarget}
           onImportImages={importImagesForEditor}
+          onBuildExportImageMap={buildExportImageMap}
           imagePreviewMap={imagePreviewMap}
+          editorScrollMode={editorScrollMode}
           editorTabSize={editorTabSize}
           showImageSourceOnFocus={showImageSourceOnFocus}
           normalizeWindowsImagePaths={normalizeWindowsImagePaths}
@@ -4846,7 +5190,7 @@ export default function App() {
         />
       </WorkspaceCenter>
 
-      {rightPanelVisible && !knowledgePanelFloating ? (
+      <CollapsibleRail visible={rightPanelVisible && !knowledgePanelFloating} side="right">
         <div
           className="right-panel-resizer"
           role="separator"
@@ -4854,9 +5198,6 @@ export default function App() {
           aria-label={t.aria.resizeKnowledgePanel}
           onPointerDown={handleRightPanelPointerDown}
         />
-      ) : null}
-
-      {rightPanelVisible && !knowledgePanelFloating ? (
         <KnowledgeRail
           t={t}
           mode="docked"
@@ -4873,8 +5214,6 @@ export default function App() {
           activeUnresolvedLinks={activeUnresolvedLinks}
           activeUnlinkedMentions={activeUnlinkedMentions}
           localGraph={localGraph}
-          lineCount={lineCount}
-          textStats={textStats}
           tagFeaturesEnabled={tagFeaturesEnabled}
           onTabChange={setKnowledgePanelTab}
           onToggleFloating={() => setKnowledgePanelFloating((floating) => !floating)}
@@ -4884,7 +5223,7 @@ export default function App() {
           onCreateUnresolvedLink={handleCreateUnresolvedLink}
           onOpenAmbiguousLink={handleOpenAmbiguousLink}
         />
-      ) : null}
+      </CollapsibleRail>
 
       {rightPanelVisible && knowledgePanelFloating ? (
         <KnowledgeRail
@@ -4903,8 +5242,6 @@ export default function App() {
           activeUnresolvedLinks={activeUnresolvedLinks}
           activeUnlinkedMentions={activeUnlinkedMentions}
           localGraph={localGraph}
-          lineCount={lineCount}
-          textStats={textStats}
           floatingPanelPosition={floatingPanelPosition}
           tagFeaturesEnabled={tagFeaturesEnabled}
           onTabChange={setKnowledgePanelTab}
@@ -4918,6 +5255,8 @@ export default function App() {
       ) : null}
 
       <CommandPalette
+        english={language === "en-US"}
+        shortcutForCommand={id => getShortcutForCommand(shortcuts, id)}
         open={paletteMode !== null}
         mode={paletteMode ?? "quickOpen"}
         title={paletteMode === "command" ? t.palette.commandPalette : t.palette.quickOpen}
@@ -4949,6 +5288,7 @@ export default function App() {
         dialog={appDialog}
         input={appDialogInput}
         inputRef={appDialogInputRef}
+        validateInput={(value) => appDialogInputValidatorRef.current?.(value) ?? null}
         onInputChange={setAppDialogInput}
         onClose={closeAppDialog}
       />
@@ -5003,6 +5343,11 @@ export default function App() {
         editorCjkFont={editorCjkFont}
         editorFontSize={editorFontSize}
         editorLineHeight={editorLineHeight}
+        editorListStyle={editorListStyle}
+        editorMeasure={editorMeasure}
+        editorWidthMode={editorWidthMode}
+        editorDecoration={editorDecoration}
+        editorScrollMode={editorScrollMode}
         editorTabSize={editorTabSize}
         uiScale={uiScale}
         zoomWithWheel={zoomWithWheel}
@@ -5040,6 +5385,11 @@ export default function App() {
         onEditorCjkFontChange={setEditorCjkFont}
         onEditorFontSizeChange={setEditorFontSize}
         onEditorLineHeightChange={setEditorLineHeight}
+        onEditorListStyleChange={setEditorListStyle}
+        onEditorMeasureChange={setEditorMeasure}
+        onEditorWidthModeChange={setEditorWidthMode}
+        onEditorScrollModeChange={setEditorScrollMode}
+        onEditorDecorationChange={setEditorDecoration}
         onEditorTabSizeChange={(value) => setEditorTabSize(clampEditorTabSize(value))}
         onUiScaleChange={(value) => setUiScale(clampUiScale(value))}
         onZoomWithWheelChange={setZoomWithWheel}
@@ -5055,6 +5405,11 @@ export default function App() {
           setEditorCjkFont(defaults.editorCjkFont);
           setEditorFontSize(defaults.editorFontSize);
           setEditorLineHeight(defaults.editorLineHeight);
+          setEditorListStyle(defaults.editorListStyle);
+          setEditorMeasure(defaults.editorMeasure);
+          setEditorWidthMode(defaults.editorWidthMode);
+          setEditorDecoration(defaults.editorDecoration);
+          setEditorScrollMode(defaults.editorScrollMode);
           setEditorTabSize(defaults.editorTabSize);
           setEditorLeftGap(defaults.editorLeftGap);
           setUiScale(defaults.uiScale);
@@ -5098,7 +5453,7 @@ export default function App() {
             <header>
               <div>
                 <strong>{t.commandLabels["app.openVaultQuickstart"]}</strong>
-                <span>{language === "zh-CN" ? "完整功能学习页，包含可编辑练习区" : "Complete feature guide with an editable practice area"}</span>
+                <span>{language === "zh-CN" ? "分类查阅、搜索用法与可复制示例" : "Browse topics, search instructions and copy examples"}</span>
               </div>
               <button
                 type="button"
@@ -5109,16 +5464,15 @@ export default function App() {
                 <X size={16} aria-hidden="true" />
               </button>
             </header>
-            <iframe title={t.commandLabels["app.openVaultQuickstart"]} src="vault-quickstart.html" />
+            <iframe
+              title={t.commandLabels["app.openVaultQuickstart"]}
+              src={`vault-quickstart.html?theme=${theme === "daily" || theme === "moss" ? "dark" : "light"}`}
+            />
           </section>
         </div>
       ) : null}
 
-      {toastMessage ? (
-        <div className="app-toast" role="status" aria-live="polite">
-          {toastMessage}
-        </div>
-      ) : null}
+      {notices[0] ? <AppToast key={notices[0].id} notice={notices[0]} english={language === "en-US"} onDismiss={dismissNotice} /> : null}
 
       {contextMenu ? (
         <AppContextMenu

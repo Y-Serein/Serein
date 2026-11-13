@@ -1,4 +1,7 @@
 mod clipboard;
+mod cloud;
+mod cloud_commands;
+mod file_mutation;
 mod commands;
 mod fs_ops;
 mod global_hotkey;
@@ -25,14 +28,26 @@ pub fn run() {
     configure_linux_webview_environment();
 
     tauri::Builder::default()
+        .manage(cloud_commands::CloudRuntime::default())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            cloud_commands::restore_background(app.handle().clone());
             if tray_owner::acquire_tray_owner() {
                 setup_tray(app.handle())?;
             }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            cloud_commands::cloud_retry_login, cloud_commands::cloud_retry_session, cloud_commands::cloud_browser_login, cloud_commands::cloud_snapshot, cloud_commands::cloud_challenge,
+            cloud_commands::cloud_send_code, cloud_commands::cloud_verify_code,
+            cloud_commands::cloud_cancel_login, cloud_commands::cloud_logout,
+            cloud_commands::cloud_task_request, cloud_commands::cloud_task_document,
+            cloud_commands::cloud_task_transfer,cloud_commands::cloud_save_download,
+            cloud_commands::cloud_workspaces, cloud_commands::cloud_workspace_action,
+            cloud_commands::cloud_bind, cloud_commands::cloud_binding_action,
+            cloud_commands::cloud_sync, cloud_commands::cloud_resolve,
+            cloud_commands::workspace_online, cloud_commands::workspace_add,
+            cloud_commands::workspace_setting, cloud_commands::workspace_connect,
             commands::configure_global_quick_note_shortcut,
             commands::configure_global_reveal_shortcut,
             commands::desktop_read_clipboard_text,
@@ -41,6 +56,7 @@ pub fn run() {
             commands::initial_open_file,
             commands::open_quick_note_window,
             commands::read_markdown_file,
+            commands::read_xmind_file,
             commands::read_working_copy,
             commands::reveal_window,
             commands::clear_working_copy,

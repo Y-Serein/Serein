@@ -1,874 +1,99 @@
 <!doctype html>
-<html lang="zh-CN">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Serein 使用手册</title>
-    <style>
-      :root {
-        color-scheme: light;
-        --bg: #e5f4ef;
-        --panel: #f8fffb;
-        --panel-2: #eaf8f2;
-        --paper: #ffffff;
-        --line: #a9d7cc;
-        --line-soft: #cbe8df;
-        --text: #10231f;
-        --muted: #526963;
-        --quiet: #719089;
-        --accent: #087f75;
-        --accent-2: #a86f08;
-        --accent-3: #0b9b68;
-        --good: #168a55;
-        --danger: #b45353;
-        --shadow: 0 24px 72px rgb(8 84 75 / 14%);
-        --font-ui: "Segoe UI", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
-        --font-mono: "Cascadia Code", "Consolas", "Noto Sans Mono CJK SC", monospace;
-      }
-
-      * {
-        box-sizing: border-box;
-      }
-
-      html {
-        scroll-behavior: smooth;
-      }
-
-      body {
-        margin: 0;
-        background:
-          linear-gradient(180deg, #d3eee6 0, var(--bg) 360px),
-          repeating-linear-gradient(90deg, rgb(8 127 117 / 4%) 0 1px, transparent 1px 72px),
-          repeating-linear-gradient(0deg, rgb(8 127 117 / 3%) 0 1px, transparent 1px 72px),
-          var(--bg);
-        color: var(--text);
-        font-family: var(--font-ui);
-      }
-
-      button,
-      textarea {
-        font: inherit;
-      }
-
-      a {
-        color: inherit;
-      }
-
-      h1,
-      h2,
-      h3,
-      p {
-        margin: 0;
-      }
-
-      code,
-      pre,
-      textarea {
-        font-family: var(--font-mono);
-      }
-
-      .topbar {
-        position: sticky;
-        top: 0;
-        z-index: 5;
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        gap: 18px;
-        align-items: end;
-        border-bottom: 1px solid var(--line);
-        background: rgb(239 251 246 / 91%);
-        padding: 20px clamp(18px, 4vw, 42px) 17px;
-        backdrop-filter: blur(18px);
-      }
-
-      .brand {
-        display: grid;
-        gap: 8px;
-      }
-
-      .brand small {
-        color: var(--accent);
-        font-size: 12px;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-      }
-
-      .brand h1 {
-        font-size: clamp(25px, 3vw, 42px);
-        line-height: 1.08;
-        letter-spacing: 0;
-      }
-
-      .subtitle {
-        max-width: 860px;
-        color: var(--muted);
-        line-height: 1.65;
-      }
-
-      .actions {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: end;
-        gap: 8px;
-      }
-
-      .button {
-        min-height: 34px;
-        border: 1px solid var(--line);
-        border-radius: 6px;
-        background: var(--panel-2);
-        color: var(--text);
-        padding: 7px 11px;
-        cursor: pointer;
-        transition: background 160ms ease, border-color 160ms ease, transform 100ms ease;
-      }
-
-      .button:hover {
-        border-color: color-mix(in srgb, var(--accent) 52%, var(--line));
-        background: #dff3ec;
-      }
-
-      .button:active {
-        transform: translateY(1px);
-      }
-
-      .layout {
-        display: grid;
-        grid-template-columns: 240px minmax(0, 1fr);
-        min-height: calc(100vh - 106px);
-      }
-
-      .toc {
-        position: sticky;
-        top: 106px;
-        align-self: start;
-        display: grid;
-        gap: 8px;
-        height: calc(100vh - 106px);
-        overflow: auto;
-        border-right: 1px solid var(--line);
-        background: #e1f1eb;
-        padding: 18px 14px;
-      }
-
-      .toc strong {
-        color: var(--quiet);
-        font-size: 12px;
-        letter-spacing: .06em;
-      }
-
-      .toc a {
-        display: block;
-        border: 1px solid transparent;
-        border-radius: 6px;
-        color: var(--muted);
-        padding: 7px 8px;
-        text-decoration: none;
-      }
-
-      .toc a:hover {
-        border-color: var(--line);
-        background: var(--panel);
-        color: var(--text);
-      }
-
-      .content {
-        min-width: 0;
-        padding: clamp(18px, 3vw, 34px);
-      }
-
-      .section {
-        scroll-margin-top: 128px;
-        display: grid;
-        gap: 16px;
-        max-width: 1180px;
-        margin: 0 auto 28px;
-      }
-
-      .section-heading {
-        display: grid;
-        gap: 7px;
-        border-bottom: 1px solid var(--line);
-        padding-bottom: 12px;
-      }
-
-      .section-heading h2 {
-        font-size: clamp(22px, 2.2vw, 31px);
-        letter-spacing: 0;
-      }
-
-      .section-heading p,
-      .hint {
-        color: var(--muted);
-        line-height: 1.65;
-      }
-
-      .grid {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 12px;
-      }
-
-      .grid.two {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-
-      .card,
-      .lesson,
-      .lab-panel,
-      .preview,
-      .rule {
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: var(--panel);
-        box-shadow: var(--shadow);
-      }
-
-      .card,
-      .lesson {
-        display: grid;
-        gap: 9px;
-        padding: 15px;
-      }
-
-      .card h3,
-      .lesson h3 {
-        font-size: 16px;
-      }
-
-      .card p,
-      .lesson p,
-      .card li,
-      .lesson li {
-        color: var(--muted);
-        line-height: 1.65;
-      }
-
-      .lesson ol,
-      .lesson ul,
-      .card ul {
-        margin: 0;
-        padding-left: 20px;
-      }
-
-      .callout {
-        border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--line));
-        border-radius: 8px;
-        background: rgb(8 127 117 / 8%);
-        color: var(--muted);
-        line-height: 1.65;
-        padding: 14px;
-      }
-
-      .warning {
-        border-color: color-mix(in srgb, var(--danger) 36%, var(--line));
-        background: rgb(180 83 83 / 8%);
-      }
-
-      .module-title {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        align-items: center;
-      }
-
-      .pill {
-        display: inline-flex;
-        align-items: center;
-        border: 1px solid color-mix(in srgb, var(--line) 70%, var(--accent));
-        border-radius: 999px;
-        color: var(--accent);
-        padding: 2px 8px;
-        font-size: 12px;
-      }
-
-      pre {
-        overflow: auto;
-        margin: 0;
-        border: 1px solid var(--line-soft);
-        border-radius: 7px;
-        background: #0f2d2a;
-        color: #eafff8;
-        padding: 12px;
-        line-height: 1.62;
-      }
-
-      code {
-        border: 1px solid var(--line-soft);
-        border-radius: 5px;
-        background: #e0f4ed;
-        color: var(--accent-2);
-        padding: 1px 5px;
-      }
-
-      pre code {
-        border: 0;
-        background: transparent;
-        color: inherit;
-        padding: 0;
-      }
-
-      .workflow {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 10px;
-        counter-reset: step;
-      }
-
-      .workflow li {
-        list-style: none;
-        position: relative;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: var(--panel);
-        color: var(--muted);
-        line-height: 1.55;
-        padding: 36px 12px 12px;
-      }
-
-      .workflow li::before {
-        counter-increment: step;
-        content: counter(step);
-        position: absolute;
-        top: 10px;
-        left: 12px;
-        display: grid;
-        place-items: center;
-        width: 20px;
-        height: 20px;
-        border-radius: 50%;
-        background: var(--accent);
-        color: #f8fffb;
-        font-weight: 700;
-      }
-
-      .lab {
-        display: grid;
-        grid-template-columns: minmax(320px, .92fr) minmax(380px, 1.08fr);
-        gap: 1px;
-        overflow: hidden;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: var(--line);
-      }
-
-      .lab-panel {
-        min-width: 0;
-        border: 0;
-        border-radius: 0;
-        box-shadow: none;
-        padding: 16px;
-      }
-
-      .snippet-bar {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 7px;
-        margin: 12px 0;
-      }
-
-      .snippet {
-        border-color: color-mix(in srgb, var(--line) 72%, var(--accent));
-        color: var(--muted);
-        font-size: 12px;
-      }
-
-      textarea {
-        width: 100%;
-        min-height: 560px;
-        resize: vertical;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        outline: none;
-        background: #f7fffb;
-        color: var(--text);
-        padding: 18px;
-        font-size: 14px;
-        line-height: 1.62;
-        tab-size: 2;
-      }
-
-      textarea:focus {
-        border-color: color-mix(in srgb, var(--accent) 54%, var(--line));
-      }
-
-      .right-grid {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) 290px;
-        gap: 14px;
-        align-items: start;
-      }
-
-      .preview {
-        min-width: 0;
-        padding: 18px;
-        line-height: 1.72;
-        overflow-wrap: anywhere;
-      }
-
-      .preview h1 {
-        border-bottom: 1px solid var(--line);
-        padding-bottom: 10px;
-        margin-bottom: 14px;
-      }
-
-      .preview h2,
-      .preview h3 {
-        margin: 18px 0 8px;
-      }
-
-      .preview p,
-      .preview ul,
-      .preview blockquote,
-      .preview pre {
-        margin: 0 0 12px;
-      }
-
-      .preview ul {
-        padding-left: 22px;
-      }
-
-      .preview blockquote {
-        border-left: 3px solid var(--accent-3);
-        padding: 6px 0 6px 12px;
-        color: var(--muted);
-        background: rgb(11 155 104 / 8%);
-      }
-
-      .wiki-link {
-        color: var(--accent);
-        text-decoration: none;
-        border-bottom: 1px solid rgb(8 127 117 / 42%);
-      }
-
-      .tag {
-        display: inline-flex;
-        align-items: center;
-        border: 1px solid rgb(8 127 117 / 28%);
-        border-radius: 999px;
-        background: rgb(8 127 117 / 10%);
-        color: var(--accent);
-        padding: 0 7px;
-        font-size: .92em;
-      }
-
-      .tag-row-demo {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-        gap: 14px;
-        align-items: center;
-        border: 1px solid var(--line-soft);
-        border-radius: 7px;
-        background: #edf8f3;
-        padding: 10px 12px;
-        color: var(--muted);
-      }
-
-      .tag-row-demo .tag-side {
-        min-width: 0;
-        overflow: hidden;
-        color: var(--muted);
-        font-family: "Times New Roman", Georgia, serif;
-        font-size: 15px;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-
-      .tag-row-demo .tag-side:last-child {
-        text-align: right;
-      }
-
-      .tag-row-demo .tag-token {
-        color: var(--quiet);
-        font-family: var(--font-mono);
-        font-size: 12px;
-        white-space: nowrap;
-      }
-
-      .tag-row-demo .tag-token strong {
-        color: var(--muted);
-        font-weight: 600;
-      }
-
-      .side {
-        display: grid;
-        gap: 12px;
-      }
-
-      .mini-card {
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: var(--panel);
-        padding: 13px;
-      }
-
-      .mini-card h3 {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        margin-bottom: 9px;
-        font-size: 14px;
-      }
-
-      .mini-card h3 span {
-        color: var(--quiet);
-        font-size: 12px;
-        font-weight: 500;
-      }
-
-      .list {
-        display: grid;
-        gap: 7px;
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .list li {
-        display: grid;
-        gap: 2px;
-        border: 1px solid var(--line-soft);
-        border-radius: 6px;
-        background: rgb(8 127 117 / 5%);
-        padding: 8px;
-        color: var(--muted);
-        font-size: 12px;
-      }
-
-      .list strong {
-        color: var(--text);
-        font-size: 13px;
-      }
-
-      .empty {
-        color: var(--quiet);
-        font-size: 12px;
-      }
-
-      .cheatsheet {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-        gap: 10px;
-      }
-
-      .rule {
-        padding: 13px;
-      }
-
-      .rule code {
-        display: block;
-        margin-bottom: 8px;
-        white-space: pre-wrap;
-        overflow-wrap: anywhere;
-      }
-
-      .rule span {
-        color: var(--muted);
-        font-size: 12px;
-        line-height: 1.55;
-      }
-
-      .kbd-table {
-        width: 100%;
-        border-collapse: collapse;
-        overflow: hidden;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-      }
-
-      .kbd-table th,
-      .kbd-table td {
-        border-bottom: 1px solid var(--line);
-        padding: 9px 11px;
-        text-align: left;
-      }
-
-      .kbd-table th {
-        color: var(--quiet);
-        font-size: 12px;
-        font-weight: 600;
-      }
-
-      .kbd-table td {
-        color: var(--muted);
-      }
-
-      .kbd-table tr:last-child td {
-        border-bottom: 0;
-      }
-
-      @media (max-width: 1180px) {
-        .layout {
-          grid-template-columns: 1fr;
-        }
-
-        .toc {
-          position: static;
-          height: auto;
-          grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-          border-right: 0;
-          border-bottom: 1px solid var(--line);
-        }
-
-        .grid,
-        .grid.two,
-        .workflow,
-        .lab,
-        .right-grid {
-          grid-template-columns: 1fr;
-        }
-      }
-
-      @media (max-width: 720px) {
-        .topbar {
-          position: static;
-          grid-template-columns: 1fr;
-          align-items: start;
-        }
-
-        .actions {
-          justify-content: start;
-        }
-
-        .content {
-          padding: 14px;
-        }
-      }
-    </style>
-  </head>
-  <body>
-    <header class="topbar">
-      <div class="brand">
-        <small>Serein User Manual</small>
-        <h1>从打开文件到建立知识库，一页学完 Serein</h1>
-        <p class="subtitle">这是一份内置 HTML 使用手册。你可以按左侧目录完整学习，也可以在练习区直接修改 Markdown，实时观察 Serein 会如何识别标题、路径、标签、链接和属性。</p>
-      </div>
-      <div class="actions">
-        <button class="button" id="copyButton" type="button">复制练习示例</button>
-        <button class="button" id="resetButton" type="button">恢复练习示例</button>
-      </div>
-    </header>
-
-    <div class="layout">
-      <nav class="toc" aria-label="手册目录">
-        <strong>学习目录</strong>
-        <a href="#start">1. 快速开始</a>
-        <a href="#interface">2. 界面区域</a>
-        <a href="#files">3. Vault 与文件</a>
-        <a href="#editing">4. 编辑模式</a>
-        <a href="#markdown">5. Markdown 基础</a>
-        <a href="#vault-syntax">6. Obsidian 语法</a>
-        <a href="#lab">7. 练习区</a>
-        <a href="#images">8. 图片</a>
-        <a href="#search">9. 搜索与快速打开</a>
-        <a href="#knowledge">10. 知识面板</a>
-        <a href="#graph">11. 图谱</a>
-        <a href="#settings">12. 设置与快捷键</a>
-        <a href="#export">13. 导出</a>
-        <a href="#safety">14. 数据安全</a>
-        <a href="#faq">15. 常见问题</a>
-      </nav>
-
-      <main class="content">
-        <section class="section" id="start">
-          <div class="section-heading">
-            <h2>1. 快速开始</h2>
-            <p>Serein 是本地 Markdown 桌面写作工具。文件保存在你的电脑上，Serein 不提供云同步，也不会上传你的文档。</p>
-          </div>
-          <ol class="workflow">
-            <li>启动 Serein。</li>
-            <li>点击左侧栏的“打开”，或使用 `文件 -> 打开 Vault`。</li>
-            <li>选择一个本地文件夹作为 Vault。</li>
-            <li>点击 `.md`、`.markdown` 或 `.txt` 文件开始编辑。</li>
-          </ol>
-          <div class="grid two">
-            <article class="card">
-              <h3>推荐用法</h3>
-              <ul>
-                <li>日常写作：使用 Rich Edit。</li>
-                <li>精确改 Markdown：使用 Plain Edit。</li>
-                <li>做知识库：用文件夹组织路径，用标签分类，用链接建立关系。</li>
-              </ul>
-            </article>
-            <article class="card">
-              <h3>单文件使用</h3>
-              <p>如果只是临时打开一个文件，可以使用 `文件 -> 打开文件`。如果要使用反链、图谱、标签和快速打开，建议打开整个文件夹为 Vault。</p>
-            </article>
-          </div>
-        </section>
-
-        <section class="section" id="interface">
-          <div class="section-heading">
-            <h2>2. 界面区域</h2>
-            <p>先理解界面，再学习语法。Serein 的核心是左侧组织文件，中间写作，右侧看关系。</p>
-          </div>
-          <div class="grid">
-            <article class="card"><h3>顶部菜单栏</h3><p>包含文件、编辑、段落、格式、视图、主题、帮助。</p></article>
-            <article class="card"><h3>左侧工具栏</h3><p>打开 Vault、快速打开、搜索、图谱、知识面板、新建文档、命令面板、设置。</p></article>
-            <article class="card"><h3>左侧栏</h3><p>显示文件树、大纲。执行搜索时会显示搜索分区。</p></article>
-            <article class="card"><h3>中间编辑区</h3><p>当前文档的 Rich Edit 或 Plain Edit。</p></article>
-            <article class="card"><h3>右侧知识面板</h3><p>反链、出链、属性、图谱、标签。</p></article>
-            <article class="card"><h3>状态浮层</h3><p>显示当前编辑模式，可在设置中隐藏。</p></article>
-          </div>
-        </section>
-
-        <section class="section" id="files">
-          <div class="section-heading">
-            <h2>3. Vault 与文件管理</h2>
-            <p>Vault 就是一个本地文件夹。Serein 会读取其中的 Markdown / 文本文件，并基于这些文件建立索引。</p>
-          </div>
-          <div class="grid two">
-            <article class="lesson">
-              <div class="module-title"><h3>打开与新建</h3><span class="pill">文件</span></div>
-              <ul>
-                <li>`文件 -> 打开 Vault`：打开一个本地文件夹。</li>
-                <li>`文件 -> 打开文件`：打开单个文件。</li>
-                <li>`文件 -> 新建笔记` 或 `Ctrl+N`：新建文档。</li>
-                <li>`文件 -> 新建文件夹`：在当前选中目录中新建文件夹。</li>
-              </ul>
-            </article>
-            <article class="lesson">
-              <div class="module-title"><h3>保存与另存为</h3><span class="pill">数据安全</span></div>
-              <ul>
-                <li>`Ctrl+S` 保存当前文件。</li>
-                <li>`Ctrl+Shift+S` 另存为。</li>
-                <li>切换文件前，如果有未保存修改，Serein 会提示保存或放弃。</li>
-              </ul>
-            </article>
-            <article class="lesson">
-              <div class="module-title"><h3>重命名</h3><span class="pill">链接更新</span></div>
-              <p>在文件树中右键文件或点击行右侧按钮。若其他文件链接到旧文件，Serein 会询问是否同步更新链接。</p>
-            </article>
-            <article class="lesson">
-              <div class="module-title"><h3>删除</h3><span class="pill">非永久删除</span></div>
-              <p>删除会移动到 Serein 应用数据回收站，不会直接永久删除磁盘文件。删除前仍要确认目标是否正确。</p>
-            </article>
-          </div>
-          <div class="callout">支持索引的文件类型：`.md`、`.markdown`、`.txt`。其他文件可以放在 Vault 中，但不会作为知识库文档进入反链和图谱。</div>
-        </section>
-
-        <section class="section" id="editing">
-          <div class="section-heading">
-            <h2>4. 编辑模式</h2>
-            <p>Serein 有 Rich Edit 和 Plain Edit。两种模式编辑的是同一份 Markdown。</p>
-          </div>
-          <div class="grid two">
-            <article class="card">
-              <h3>Rich Edit</h3>
-              <p>所见即所得模式，适合日常写作。支持标题、列表、引用、链接、图片、代码块、表格等常见 Markdown 结构。</p>
-            </article>
-            <article class="card">
-              <h3>Plain Edit</h3>
-              <p>源码模式，适合精确编辑 frontmatter、路径、复杂链接和 Markdown 语法。</p>
-            </article>
-            <article class="card">
-              <h3>模式记忆</h3>
-              <p>切换 Rich Edit 或 Plain Edit 会作为全局偏好保存。之后打开其他文件也沿用上次模式；没有记录或记录异常时默认使用 Rich Edit。</p>
-            </article>
-            <article class="card">
-              <h3>桌面操作边界</h3>
-              <p>搜索框、命令面板、属性输入框等输入区域会优先响应自己的复制、粘贴、撤销和全选，不会把整个界面一起选中。</p>
-            </article>
-          </div>
-          <div class="callout">切换方式：右上角模式按钮、`视图 -> Rich Edit / Plain Edit`、`Ctrl+Alt+R`、`Ctrl+Alt+P`。</div>
-        </section>
-
-        <section class="section" id="markdown">
-          <div class="section-heading">
-            <h2>5. Markdown 基础</h2>
-            <p>这些是最常用的写法。不会 Markdown 也可以先照着复制。</p>
-          </div>
-          <div class="cheatsheet">
-            <div class="rule"><code># 标题
-## 二级标题</code><span>标题会进入左侧大纲，也可以作为链接锚点。</span></div>
-            <div class="rule"><code>**加粗**
-*斜体*
-~~删除线~~
-`代码`</code><span>常见行内格式。</span></div>
-            <div class="rule"><code>- 无序列表
-1. 有序列表</code><span>用于整理步骤、任务和清单。</span></div>
-            <div class="rule"><code>&gt; 引用内容</code><span>适合摘录和强调。</span></div>
-            <div class="rule"><code>```bash
-npm run build
-```</code><span>代码块支持语言名和高亮。</span></div>
-            <div class="rule"><code>| 项目 | 状态 |
-| --- | --- |
-| 文档 | 完成 |</code><span>表格使用标准 Markdown 写法。</span></div>
-          </div>
-        </section>
-
-        <section class="section" id="vault-syntax">
-          <div class="section-heading">
-            <h2>6. Obsidian / Vault 语法</h2>
-            <p>这是 Serein 知识库能力的核心：路径、标签、属性、链接和别名。</p>
-          </div>
-          <div class="grid two">
-            <article class="lesson">
-              <h3>路径</h3>
-              <p>路径来自 Vault 文件树里的文件夹和文件相对位置，不需要额外创建语法。</p>
-              <pre><code>Projects/
-  Atlas.md
-Notes/
-  Research.md</code></pre>
-              <p>可以写：`[[Projects/Atlas]]` 或 `[研究](./Notes/Research.md)`。</p>
-            </article>
-            <article class="lesson">
-              <h3>标签</h3>
-              <pre><code>#project
-#project/atlas</code></pre>
-              <p>正文里写 `#project` 是标签。左侧搜索里用 `@project` 搜标签，`#Project` 用于搜索标题。</p>
-            </article>
-            <article class="lesson">
-              <h3>属性区 / YAML frontmatter</h3>
-              <pre><code>---
-tags: [project, writing]
-aliases: [Atlas, Project Atlas]
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Serein 使用手册：快速上手、Markdown、文件与标题链接、知识库、思维导图、XMind、公式、导出与恢复。">
+<title>Serein 使用手册</title><script>const preferredTheme=new URLSearchParams(location.search).get("theme");if(preferredTheme==="dark"||preferredTheme==="light")document.documentElement.dataset.theme=preferredTheme;</script>
+<style>
+:root{color-scheme:light;--bg:#fcfdfc;--panel:#f2f6f4;--paper:#fcfdfc;--text:#20332e;--muted:#566c64;--quiet:#657c72;--line:#253c3026;--accent:#176950;--code:#edf3ef;--header-height:88px;--font-ui:"Avenir Next","Segoe UI","Noto Sans CJK SC","Microsoft YaHei",sans-serif;--font-mono:"Cascadia Code",Consolas,"Noto Sans Mono CJK SC",monospace}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#18211e;--panel:#202c26;--paper:#18211e;--text:#e0ebe4;--muted:#b4c5bb;--quiet:#a1b6a8;--line:#c7dec52b;--accent:#88cfad;--code:#24332a}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#18211e;--panel:#202c26;--paper:#18211e;--text:#e0ebe4;--muted:#b4c5bb;--quiet:#a1b6a8;--line:#c7dec52b;--accent:#88cfad;--code:#24332a}}
+*{box-sizing:border-box}html{scroll-padding-top:calc(var(--header-height) + 24px)}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.75 var(--font-ui);-webkit-font-smoothing:antialiased}button,input,textarea{font:inherit}a{color:var(--accent);text-underline-offset:3px}button,a,input,textarea,summary,[tabindex="0"]{outline-offset:3px}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible,[tabindex="0"]:focus-visible{outline:2px solid var(--accent)}h1,h2,h3,p{margin:0}h1,h2,h3,strong{font-weight:600}h2,h3{line-height:1.4;text-wrap:balance}p,li{overflow-wrap:anywhere}code,pre,textarea,kbd{font-family:var(--font-mono)}code{font-size:.875em;background:var(--code);border-radius:4px;padding:2px 5px;overflow-wrap:anywhere}kbd{font-size:.8125em;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:1px 5px;white-space:nowrap}button{cursor:pointer}button:disabled{cursor:wait}.skip{position:fixed;top:8px;left:8px;z-index:20;transform:translateY(-150%);padding:8px 14px;background:var(--bg)}.skip:focus{transform:none}
+.topbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:24px;justify-content:space-between;padding:16px 28px;background:var(--bg);border-top:3px solid var(--accent);border-bottom:1px solid var(--line)}.brand{flex-shrink:0}.brand p{font:11px/1.4 var(--font-mono);letter-spacing:.16em;color:var(--quiet)}h1{font-size:20px;letter-spacing:-.02em}.search-wrap{position:relative;flex:0 1 360px;min-width:0}.search-wrap input{width:100%;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:9px 12px;font-size:14px}.search-wrap input::placeholder{color:var(--muted)}.search-results{position:absolute;top:calc(100% + 8px);right:0;width:min(480px,calc(100vw - 32px));max-height:65vh;overflow:auto;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);box-shadow:0 8px 24px #00000015}.search-results[hidden]{display:none}.search-results>a{display:grid;gap:3px;padding:10px;text-decoration:none;border-radius:4px}.search-results>a:hover{background:var(--panel)}.search-results small{color:var(--muted);font-size:13px;line-height:1.55}.search-results>p{padding:10px;font-size:14px;color:var(--muted)}
+.layout{display:grid;grid-template-columns:224px minmax(0,1fr);max-width:1280px;margin:auto}.toc{position:sticky;top:var(--header-height);height:calc(100dvh - var(--header-height));align-self:start;overflow:auto;border-right:1px solid var(--line);padding:24px 16px}.toc summary{display:none}.nav-group{margin-bottom:22px}.nav-group>p{font-size:12px;color:var(--quiet);padding:0 10px;margin-bottom:6px}.toc a{display:block;border-left:2px solid transparent;border-radius:0 5px 5px 0;padding:6px 10px;font-size:14px;line-height:1.55;text-decoration:none;color:var(--muted)}.toc a:hover{background:var(--panel);color:var(--text)}.toc a[aria-current="location"]{border-left-color:var(--accent);color:var(--accent);background:var(--panel)}.content{min-width:0;padding:36px clamp(24px,4vw,56px) 80px}.section{min-width:0;max-width:860px;margin:0 auto 56px;scroll-margin-top:20px}.section-heading{margin-bottom:24px}.section-heading h2{font-size:26px;letter-spacing:-.025em;margin-bottom:10px}.section-heading>p{color:var(--muted);max-width:70ch}.section>p,.topic>p{margin:12px 0;max-width:72ch}h3{font-size:18px;margin:28px 0 12px}.topic+.topic{margin-top:28px}.note,.callout{border-left:3px solid var(--accent);padding:12px 16px;margin:20px 0;background:var(--panel);color:var(--muted)}.steps{margin:18px 0;padding-left:24px}.steps li{padding-left:6px;margin-bottom:14px}.steps li::marker{color:var(--accent);font-weight:600}.task-links{display:grid;grid-template-columns:1fr 1fr;gap:0 24px;margin:24px 0}.task-links a{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);text-decoration:none;line-height:1.6}.task-links a:hover{color:var(--text)}.task-links span{flex-shrink:0}
+.code-example{position:relative;margin:16px 0;min-width:0}pre{margin:0;padding:18px;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--code);color:var(--text);font-size:13px;line-height:1.75;tab-size:2}pre code{padding:0;background:none;font-size:inherit;overflow-wrap:normal}.code-example:has(.copy-code) pre{padding-top:45px}.copy-code,.button{border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--text);padding:6px 10px;font-size:13px;line-height:1.5;min-height:32px}.copy-code:hover,.button:hover{background:var(--panel);border-color:var(--accent)}.copy-code{position:absolute;top:8px;right:8px}.table-scroll{overflow:auto;min-width:0;margin:16px 0}table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.7}th,td{text-align:left;vertical-align:top;padding:12px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{padding-left:0}th{white-space:nowrap;font-weight:600;color:var(--quiet);font-size:12px}td{min-width:100px}td code{white-space:normal}.faq{padding:16px 0;border-bottom:1px solid var(--line)}.faq summary{cursor:pointer;font-weight:600;line-height:1.6}.faq p{color:var(--muted);margin:12px 0 0}.page-footer{max-width:860px;margin:auto;border-top:1px solid var(--line);padding-top:20px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;font-size:13px;color:var(--quiet)}.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);max-width:calc(100% - 32px);padding:10px 16px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text);font-size:14px;z-index:10}.toast:empty{display:none}
+.lab{display:grid;grid-template-columns:1fr;gap:24px}.lab-panel{min-width:0}.lab-panel h3{margin-top:0}.hint{color:var(--muted)}.snippet-bar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.lab textarea{display:block;width:100%;min-height:340px;resize:vertical;padding:16px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;font-size:14px;line-height:1.7}.right-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px}.preview{min-width:0;overflow-wrap:anywhere}.preview p{margin:12px 0}.preview pre{margin:16px 0}.preview h1{font-size:24px}.preview h2{font-size:20px}.preview h3{font-size:18px}.mini-card{margin-bottom:18px}.mini-card h3{font-size:15px;margin:0 0 8px}.mini-card h3 span{color:var(--muted);font-weight:400}.list{list-style:none;padding:0;margin:0}.list li{display:grid;gap:2px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}.list li span{color:var(--muted)}.empty{color:var(--quiet)}
+@media(min-width:740px){.toc>div{display:block}}
+@media(max-width:739px){.topbar{padding:12px 16px;gap:12px;flex-wrap:wrap}.brand{width:100%}.brand p{font-size:10px}.brand h1{font-size:18px}.search-wrap{flex:1 1 100%}.search-wrap input{font-size:16px}.layout{display:block}.toc{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:0 16px}.toc summary{display:list-item;padding:12px 0;font-size:14px;cursor:pointer;color:var(--accent)}.toc>div{padding:8px 0 12px}.nav-group{margin-bottom:12px}.content{padding:28px 18px 48px}.section{margin-bottom:40px}.section-heading h2{font-size:23px}.task-links,.right-grid{grid-template-columns:1fr}.search-results{width:100%}.table-scroll{margin-right:-4px}.section>p,.topic>p{max-width:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{.topbar{position:static}.search-wrap,.toc,.copy-code,.snippet-bar,.toast,.skip{display:none!important}.layout{display:block}.content{padding:0}.section{max-width:none;break-inside:auto;margin-bottom:32px}body{background:white;color:#111;font-size:11pt}pre{white-space:pre-wrap;overflow-wrap:anywhere}details.faq p{display:block}a{color:inherit}h2,h3{break-after:avoid}}
+
+h2[tabindex="-1"]:focus{outline:none}
+
+:root:not(.manual-ready) :is(.search-wrap,.copy-code,.snippet-bar){display:none}.manual-ready .script-status{display:none}
+</style></head><body>
+<a class="skip" href="#start">跳到正文</a>
+<header class="topbar"><div class="brand"><p>SEREIN / HANDBOOK</p><h1>使用手册</h1></div>
+<form class="search-wrap" id="manual-search-form" role="search"><input type="search" id="manual-search" name="manual-search" placeholder="搜索功能、用法或问题…" aria-label="搜索使用手册" aria-controls="search-results" aria-describedby="search-status" autocomplete="off"><span id="search-status" class="sr-only" role="status"></span><div class="search-results" id="search-results" hidden></div></form></header>
+<p class="note script-status" role="status">搜索与自动复制暂不可用。你仍可通过分类目录阅读全部正文，并手动选择示例复制；重新打开手册后可重试。</p>
+<div class="layout"><details class="toc" id="manual-nav" open><summary>浏览手册目录</summary><div><nav aria-label="手册分类目录"><div class="nav-group"><p>开始使用</p><a href="#start">快速上手</a><a href="#interface">认识工作区</a><a href="#files">文件与 Vault</a></div><div class="nav-group"><p>写作与组织</p><a href="#editing">编辑模式与常用操作</a><a href="#markdown">Markdown、表格与任务</a><a href="#links">链接与标题跳转</a><a href="#properties">标签、别名与属性</a><a href="#search">搜索、大纲与命令</a></div><div class="nav-group"><p>视图与内容</p><a href="#knowledge">知识面板与图谱</a><a href="#mindmap">思维导图</a><a href="#xmind">XMind 导入与互通</a><a href="#images">图片与附件</a><a href="#math">公式与 Mermaid 图表</a></div><div class="nav-group"><p>输出与偏好</p><a href="#export">文档导出</a><a href="#quick-note">快捷便签与窗口</a><a href="#settings">设置、主题与快捷键</a></div><div class="nav-group"><p>帮助与练习</p><a href="#safety">数据安全、恢复与索引范围</a><a href="#faq">常见问题</a><a href="#lab">语法练习</a></div></nav></div></details>
+<main class="content"><section class="section" id="start" aria-labelledby="start-title"><div class="section-heading"><h2 id="start-title" tabindex="-1">快速上手</h2><p>先完成一次打开、编辑和保存，再按任务查阅后续章节。</p></div><p>Serein 是本地 Markdown 写作工具，支持 <code>.md</code>、<code>.markdown</code> 和 <code>.txt</code>。Vault 就是你选择的本地文件夹。</p><ol class="steps"><li>选择 <strong>文件 → 打开 Vault</strong>（<kbd>Ctrl+Shift+O</kbd>），选择笔记所在的文件夹。只编辑单个文件时，使用 <strong>文件 → 打开文件</strong>（<kbd>Ctrl+O</kbd>）。</li><li>在左侧文件树点击文档；或按 <kbd>Ctrl+N</kbd> 新建笔记。</li><li>选择编辑区的<strong>实时预览 / Rich Edit</strong>或<strong>源码 / Plain Edit</strong>写作。两者编辑同一份 Markdown。</li><li>按 <kbd>Ctrl+S</kbd> 保存。首次保存需选择路径；保存成功后再切换文件或关闭窗口。</li></ol><div class="task-links"><a href="#links">链接到另一份笔记的标题 <span>→</span></a><a href="#mindmap">把文档变成思维导图 <span>→</span></a><a href="#export">导出为 Word、HTML 或 PDF <span>→</span></a><a href="#faq">操作没有得到预期结果 <span>→</span></a></div><aside class="note">无需联网即可阅读本手册、编辑本地文档。远程图片和外部网址的可用性取决于网络及目标服务。</aside></section><section class="section" id="interface" aria-labelledby="interface-title"><div class="section-heading"><h2 id="interface-title" tabindex="-1">认识工作区</h2><p>左侧找文件，中间写作，右侧查看笔记之间的关系。</p></div><div class="table-scroll" tabindex="0" role="region" aria-label="区域对照表"><table><thead><tr><th scope="col">区域</th><th scope="col">能做什么</th><th scope="col">入口</th></tr></thead><tbody><tr><td>顶部菜单</td><td>新建、保存、编辑、插入、主题和帮助</td><td>文件 / 编辑 / 段落 / 格式 / 视图 / 主题 / 帮助</td></tr><tr><td>左侧工具栏与侧栏</td><td>文件树、大纲、搜索、全局图谱、设置</td><td>点击相应图标；视图菜单可显示或隐藏侧栏</td></tr><tr><td>中间编辑区</td><td>实时预览、源码编辑、思维导图</td><td>编辑区模式切换按钮</td></tr><tr><td>右侧知识面板</td><td>反链、出链、属性、标签与局部图谱</td><td>视图 → 知识面板；可浮动或停靠</td></tr><tr><td>命令面板</td><td>按名称寻找并执行命令</td><td>Ctrl+Shift+P</td></tr></tbody></table></div><aside class="note">不知道按钮在哪时，先按 <kbd>Ctrl+Shift+P</kbd> 搜索命令名称；打开手册的路径始终是<strong>帮助 → 使用手册</strong>。</aside></section><section class="section" id="files" aria-labelledby="files-title"><div class="section-heading"><h2 id="files-title" tabindex="-1">文件与 Vault</h2><p>打开、保存、重命名与删除都会作用于真实的本地文件。</p></div><article class="topic"><h3>浏览与新建</h3><p>文件夹按需展开，不在启动时递归加载整棵文件树。通过<strong>文件 → 新建笔记 / 新建文件夹</strong>创建内容；新建位置取决于当前选中的 Vault 目录。</p></article><article class="topic"><h3>保存与另存为</h3><p><kbd>Ctrl+S</kbd> 保存当前文件，<kbd>Ctrl+Shift+S</kbd> 另存为。未保存草稿需要先选择磁盘路径，才能拥有稳定的相对链接和图片附件位置。</p></article><article class="topic"><h3>重命名与链接更新</h3><p>在文件树中右键目标文件或目录，选择重命名。发现指向旧位置的链接时，按对话框提示决定是否同步更新；先检查受影响文件，并处理未保存内容。</p></article><article class="topic"><h3>删除与恢复</h3><p>删除会把目标移到 Serein <strong>应用数据目录的回收站</strong>，不是系统回收站，也不是直接永久删除。删除前核对名称与路径。未保存内容恢复、外部修改冲突请看<a href="#safety">数据安全与恢复</a>。</p></article></section><section class="section" id="editing" aria-labelledby="editing-title"><div class="section-heading"><h2 id="editing-title" tabindex="-1">编辑模式与常用操作</h2><p>实时预览和源码共用一份内容；思维导图是同一份 Markdown 的另一种视图。</p></div><div class="table-scroll" tabindex="0" role="region" aria-label="模式对照表"><table><thead><tr><th scope="col">模式</th><th scope="col">适用任务</th><th scope="col">切换方式</th></tr></thead><tbody><tr><td>实时预览 / Rich Edit</td><td>日常写作，直接查看标题、列表、链接、公式和图表</td><td>模式按钮，或 Ctrl+Alt+R</td></tr><tr><td>源码 / Plain Edit</td><td>精确编辑路径、语法、YAML 和代码围栏</td><td>模式按钮，或 Ctrl+Alt+P</td></tr><tr><td>思维导图</td><td>整理文档结构、编辑主题和分支</td><td>模式按钮 → 思维导图</td></tr></tbody></table></div><article class="topic"><h3>撤销、重做与格式</h3><p><kbd>Ctrl+Z</kbd> 撤销；<kbd>Ctrl+Y</kbd> 或 <kbd>Ctrl+Shift+Z</kbd> 重做。选择文字后，可用<strong>格式</strong>菜单应用加粗、斜体、行内代码、删除线、链接或图片；<strong>段落</strong>菜单提供标题、引用、列表、代码块与表格。</p></article><article class="topic"><h3>代码块的语言与退出方式</h3><p>在实时预览中，当前代码块下方右侧显示语言控件，可输入语言或从候选项选择，按 Enter 确认。常用值有 <code>bash</code>、<code>python</code>、<code>javascript</code>；未识别的语言保留原值。也可切到源码直接修改围栏后的语言名。</p><p>结构块末尾空行按 Enter 退出；代码最后一行按 ↓ 可进入语言控件，再按 ↓ 回到正文。</p></article></section><section class="section" id="markdown" aria-labelledby="markdown-title"><div class="section-heading"><h2 id="markdown-title" tabindex="-1">Markdown、表格与任务</h2><p>用标准 Markdown 保存内容，换工具时也能继续阅读。</p></div><div class="code-example"><button type="button" class="copy-code" data-copy-target="markdown-example" aria-label="复制这段示例">复制</button><pre id="markdown-example"><code># 一级标题
+## 二级标题
+
+**加粗**  *斜体*  ~~删除线~~  `行内代码`
+
+- 普通列表
+- [ ] 待完成
+- [x] 已完成
+
+1. 第一步
+2. 第二步
+
+&gt; 引用文字
+
+```bash
+pwd
+```</code></pre></div><article class="topic"><h3>表格</h3><p>选择<strong>段落 → 表格</strong>插入表格；实时预览提供行、列和对齐操作。需要精确调整时，在源码模式修改：</p><div class="code-example"><button type="button" class="copy-code" data-copy-target="table-example" aria-label="复制这段示例">复制</button><pre id="table-example"><code>| 项目 | 状态 |
+| :--- | ---: |
+| 文档 | 已完成 |</code></pre></div></article><article class="topic"><h3>脚注</h3><p>用脚注标记补充来源或解释：</p><div class="code-example"><button type="button" class="copy-code" data-copy-target="footnote-example" aria-label="复制这段示例">复制</button><pre id="footnote-example"><code>正文引用[^1]。
+
+[^1]: 这里写补充说明。</code></pre></div></article><aside class="note">代码围栏里的 Markdown 只作为示例，不作为正文标题或链接。要让标题进入大纲，把它写在围栏外，并在 <code>#</code> 后加空格。</aside></section><section class="section" id="links" aria-labelledby="links-title"><div class="section-heading"><h2 id="links-title" tabindex="-1">链接与标题跳转</h2><p>从当前文档链接到另一份文件，或直接定位到其中的某个标题。</p></div><h3>实例：从项目笔记跳到 UVC</h3><p>假设当前文件和目标文件的位置如下，目标文件中有 <code>## UVC</code> 标题：</p><div class="code-example"><pre><code>01_Knowledge/
+├─ Project_00_Serein.txt       ← 在这里添加链接
+└─ index/
+   └─ UVC_NCM.txt              ← 内含标题 ## UVC</code></pre></div><ol class="steps"><li>在 <code>Project_00_Serein.txt</code> 的正文中写入下面的链接；不要把它放在代码围栏里。</li><li>按 <kbd>Ctrl+S</kbd> 保存。切到实时预览，用 <kbd>Ctrl</kbd> + 单击链接跳转（macOS 为 <kbd>Cmd</kbd> + 单击）；普通单击用于编辑链接。</li><li>目标文件在 Serein 中打开，并定位到 UVC 标题。要让反链和图谱也识别两者，请将包含这两个文件的文件夹打开为 Vault。</li></ol><div class="code-example"><button type="button" class="copy-code" data-copy-target="uvc-example" aria-label="复制这段示例">复制</button><pre id="uvc-example"><code>[UVC](index/UVC_NCM.txt#uvc)</code></pre></div><p><code>UVC</code> 是显示文字；<code>index/UVC_NCM.txt</code> 从<strong>当前文件所在目录</strong>开始计算；<code>#uvc</code> 表示标题锚点。只打开文件、不定位标题时，去掉 <code>#uvc</code>。</p><article class="topic"><h3>常用链接写法</h3><div class="table-scroll" tabindex="0" role="region" aria-label="目的对照表"><table><thead><tr><th scope="col">目的</th><th scope="col">写法</th></tr></thead><tbody><tr><td>同目录文件</td><td><code>[说明](./说明.md)</code></td></tr><tr><td>子目录文件中的标题</td><td><code>[UVC](index/UVC_NCM.txt#uvc)</code></td></tr><tr><td>上一级目录</td><td><code>[项目说明](../README.md)</code></td></tr><tr><td>当前文件内的标题</td><td><code>[回到 UVC](#uvc)</code></td></tr><tr><td>含空格的路径</td><td><code>[说明](&lt;./Project Notes.md&gt;)</code></td></tr><tr><td>外部网址</td><td><code>[乐鑫文档](https://docs.espressif.com/)</code></td></tr></tbody></table></div></article><article class="topic"><h3>Wiki 链接与显示名称</h3><p>Wiki 链接基于当前 Vault 解析。假设 Vault 根目录就是 <code>01_Knowledge</code>，可以这样写；如果根目录更高，需要相应补全路径：</p><div class="code-example"><button type="button" class="copy-code" data-copy-target="wiki-example" aria-label="复制这段示例">复制</button><pre id="wiki-example"><code>[[index/UVC_NCM#UVC|UVC]]
+[[笔记名称]]
+[[笔记名称#标题|显示名称]]</code></pre></div><p>同名文件会出现歧义，不能保证短名称命中你想要的文件。此时使用带路径的链接，或根据候选项选定目标。</p></article><article class="topic"><h3>目录链接</h3><p><code>[目录入口](./index/)</code> 会尝试定位该目录中的 <code>index.md</code>、<code>index.markdown</code>、<code>index.txt</code>、<code>README.md</code>、<code>README.markdown</code> 或 <code>README.txt</code>。没有入口文件时不会形成已解析的文件关系。</p></article><aside class="note">正文中仅仅出现“UVC”这个词，不等于建立了链接。出链和反链需要实际链接；标题是否存在也需要核对目标文件，语法正确不代表目标已经创建。</aside></section><section class="section" id="properties" aria-labelledby="properties-title"><div class="section-heading"><h2 id="properties-title" tabindex="-1">标签、别名与属性</h2><p>用标签分类，用别名提供其他名称，用 YAML 保存文档属性。</p></div><div class="code-example"><button type="button" class="copy-code" data-copy-target="properties-example" aria-label="复制这段示例">复制</button><pre id="properties-example"><code>---
+tags: [project, usb]
+aliases: [USB 视频, UVC 笔记]
 status: active
----</code></pre>
-              <p>这是文件开头的属性区，不是正文。`tags` 是标签，`aliases` 是别名，`status` 可用来表示 active / inactive。</p>
-              <div class="tag-row-demo" aria-label="Rich Edit tags row example">
-                <span class="tag-side">project writing</span>
-                <span class="tag-token">--<strong>- tags -</strong>--</span>
-                <span class="tag-side">Atlas, Project Atlas</span>
-              </div>
-              <p>在 Rich Edit 中，属性区会收起成一行 `--- tags ---`。鼠标移到这一行或用键盘跳到这一行时，左侧显示标签，右侧显示别名，可以直接编辑。</p>
-            </article>
-            <article class="lesson">
-              <h3>Wiki 链接</h3>
-              <pre><code>[[note]]
-[[note#heading]]
-[[note|alias]]
-[[path/note#heading|alias]]</code></pre>
-              <p>建议公开使用时写带路径的链接，避免同名文件歧义。</p>
-            </article>
-          </div>
-          <div class="callout">属性行补充：标签和别名输入支持空格、英文逗号或中文逗号分隔；包含空格的别名建议用逗号分隔，例如 `Atlas, Project Atlas`。点击中间 `--- tags ---` 可切换 active / inactive。标签和别名都清空后，可用 Delete / Backspace 删除整行属性。</div>
-          <div class="callout">目录链接如 `[目录入口](./Notes/)` 会尝试解析到 `index.md`、`index.markdown`、`index.txt`、`README.md`、`README.markdown` 或 `README.txt`。</div>
-        </section>
+---
 
-        <section class="section" id="lab">
+# UVC 资料
+
+这段正文属于 #usb/uvc 分类。</code></pre></div><p>属性区必须放在文件开头，由两行 <code>---</code> 包围。<code>tags</code> 进入标签检索与图谱过滤，<code>aliases</code> 参与链接候选和提及识别；其他属性可在知识面板查看。</p><article class="topic"><h3>实时预览中的 tags 行</h3><p>属性区可收起为 <code>--- tags ---</code>。移入鼠标或用键盘定位后，可编辑标签和别名；含空格的别名用逗号分隔。点击中间标记可切换 active / inactive。也可切到源码编辑完整 YAML。</p></article><aside class="note">正文写 <code>#usb</code> 创建标签；在<strong>应用搜索</strong>中输入 <code>@usb</code> 搜标签。搜索前缀 <code>#</code> 用于笔记标题，不是标签。若标签面板关闭，可在<strong>设置 → 编辑器</strong>启用 tags 搜索和标签面板。</aside></section><section class="section" id="search" aria-labelledby="search-title"><div class="section-heading"><h2 id="search-title" tabindex="-1">搜索、大纲与命令</h2><p>按内容找笔记，按标题定位段落，按名称执行操作。</p></div><div class="table-scroll" tabindex="0" role="region" aria-label="工具对照表"><table><thead><tr><th scope="col">工具</th><th scope="col">入口</th><th scope="col">用途</th></tr></thead><tbody><tr><td>快速打开</td><td>Ctrl+P</td><td>按标题或路径快速切换 Vault 文件</td></tr><tr><td>Vault 搜索</td><td>编辑 → 搜索 / Ctrl+F</td><td>搜索当前 Vault 中已索引的标题、路径、标签或正文</td></tr><tr><td>大纲</td><td>左侧侧栏 → 大纲</td><td>查看当前文档的标题层级，点击定位正文</td></tr><tr><td>命令面板</td><td>Ctrl+Shift+P</td><td>查找并执行当前可用的菜单命令</td></tr><tr><td>手册搜索</td><td>本页顶部搜索框</td><td>只搜索本手册，结果不代表你的 Vault 内容</td></tr></tbody></table></div><article class="topic"><h3>Vault 搜索前缀</h3><div class="code-example"><button type="button" class="copy-code" data-copy-target="search-example" aria-label="复制这段示例">复制</button><pre id="search-example"><code>关键词         标题、路径、标签和正文综合查找
+#项目          只按笔记标题查找
+/index/        只按路径查找
+@usb           只按标签查找
+:分辨率        只按正文查找</code></pre></div></article><aside class="note">搜索依赖 Vault 索引。结果缺失时，先确认文件位于当前 Vault、已经保存、未被索引范围或大小限制跳过。大纲只读取当前文档；空大纲时先核对标题语法。</aside></section><section class="section" id="knowledge" aria-labelledby="knowledge-title"><div class="section-heading"><h2 id="knowledge-title" tabindex="-1">知识面板与图谱</h2><p>把“链接去了哪里”和“谁链接了我”分开查看。</p></div><div class="table-scroll" tabindex="0" role="region" aria-label="功能对照表"><table><thead><tr><th scope="col">功能</th><th scope="col">显示内容</th><th scope="col">如何使用</th></tr></thead><tbody><tr><td>反向链接</td><td>其他笔记指向当前文件的链接</td><td>打开目标文件，在知识面板查看来源与上下文</td></tr><tr><td>出链</td><td>当前文件指向的目标和未解析链接</td><td>点击目标打开；未解析时核对路径或创建目标文件</td></tr><tr><td>未链接提及</td><td>提到了名称但尚未建立链接的文字</td><td>检查上下文后决定是否建立真实链接</td></tr><tr><td>属性与标签</td><td>YAML 属性、别名及 Vault 标签</td><td>在知识面板查看；按标签检索或过滤</td></tr><tr><td>局部图谱</td><td>当前笔记及相邻笔记的链接关系</td><td>在右侧图谱标签查看，点击节点打开文件</td></tr><tr><td>全局图谱</td><td>Vault 内文档的链接关系</td><td>左侧图谱入口；可筛标签、孤立节点或未解析链接</td></tr></tbody></table></div><p>知识面板可<strong>浮动</strong>或<strong>停靠</strong>；浮动时拖动标题区域改变位置。图谱以真实解析到的文件链接为依据，外部网址和图片不作为普通笔记关系。</p><aside class="note">如果只有一个节点，先在两份已保存的 Vault 文档之间添加链接。本手册的语法练习不会往你的 Vault 写入文件，也不会生成真实反链。</aside></section><section class="section" id="mindmap" aria-labelledby="mindmap-title"><div class="section-heading"><h2 id="mindmap-title" tabindex="-1">思维导图</h2><p>直接整理当前 Markdown 的标题、列表和直属正文，修改会回到同一份文档。</p></div><ol class="steps"><li>在编辑区选择<strong>思维导图</strong>。标题和列表形成主题层级；没有内容时先在正文创建标题。</li><li>选中主题，双击改名；<kbd>Tab</kbd> 添加子节点，<kbd>Enter</kbd> 添加同级。更多操作可编辑正文、移动层级、标记任务、建立关系线或添加概要。</li><li>拖动主题改变父级；在画布空白处按住左键平移。用 <kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + 滚轮缩放，或使用缩放、<strong>100%</strong>与<strong>适配窗口</strong>按钮。</li><li>修改后用 <kbd>Ctrl+S</kbd> 保存 Markdown。切换回源码可以核对实际内容；撤销与重做仍对应文档编辑。</li></ol><article class="topic"><h3>布局、详情与代码</h3><p>可选择向右树形 / 左右平衡布局及导图主题。分支折叠与代码折叠相互独立；顶栏<strong>展开详情 / 收起详情</strong>批量切换代码详情。标题下的首个直属围栏代码可在主题内预览、滚动、复制，并通过编辑入口回到正文。</p></article><article class="topic"><h3>导出导图</h3><div class="table-scroll" tabindex="0" role="region" aria-label="格式对照表"><table><thead><tr><th scope="col">格式</th><th scope="col">用途</th></tr></thead><tbody><tr><td>SVG</td><td>可缩放的矢量图，适合长图与后续编辑</td></tr><tr><td>PNG</td><td>位图分享，可选清晰度及透明背景</td></tr><tr><td>PDF</td><td>图像嵌入的固定版式，可选单页适配或分页保持字号</td></tr><tr><td>XMind</td><td>创建 .xmind 副本，供 XMind 打开</td></tr></tbody></table></div><p>按需要选择完整导图、当前折叠视图或选中分支。导图 PDF 与<strong>文件 → 导出</strong>的文档 PDF 是两个不同入口。</p></article><aside class="note">拖动会修改文档结构，平移只改变视角。超出 Markdown 六级标题、把节点拖入自身子分支等操作会被结构校验拒绝，并提示具体原因；可改用其他目标或层级。</aside></section><section class="section" id="xmind" aria-labelledby="xmind-title"><div class="section-heading"><h2 id="xmind-title" tabindex="-1">XMind 导入与互通</h2><p>导入生成新的 Markdown 草稿，保留原始 XMind 文件和当前工作区。</p></div><ol class="steps"><li>用<strong>文件 → 打开文件</strong>选择 <code>.xmind</code> 文件。</li><li>多画布文件可选择单个画布或<strong>全部画布</strong>。导入后打开新草稿，不覆盖原文件。</li><li>检查主题、图片、正文与提示信息，再另存为 <code>.md</code>。需要 XMind 副本时，从导图导出入口选择 XMind。</li></ol><p>主题身份、样式等部分信息会保存在源码的专用注释中，Serein 画布使用自身样式。保留这些注释有助于重新导出时维持原有信息。</p><aside class="note">XMind 互通不保证任意拓扑、附件、跨画布关系和全部样式无损。导入提示会说明未转换项；保留原文件，并在 XMind 中检查导出副本。</aside></section><section class="section" id="images" aria-labelledby="images-title"><div class="section-heading"><h2 id="images-title" tabindex="-1">图片与附件</h2><p>把图片和文档放在可以一起迁移的位置。</p></div><ol class="steps"><li>先保存当前文档，确定文件所在目录。</li><li>通过<strong>格式 → 图片</strong>、粘贴或拖拽插入图片。Serein 将图片复制到设置的附件子目录，并写入 Markdown 链接。</li><li>在<strong>设置 → 图像</strong>调整附件目录、相对 / 绝对路径、焦点时显示地址条和 Windows 反斜杠兼容。</li></ol><div class="code-example"><button type="button" class="copy-code" data-copy-target="image-example" aria-label="复制这段示例">复制</button><pre id="image-example"><code>![连接示意](./image_ys/connection.png)</code></pre></div><p>默认附件目录为 <code>./image_ys</code>。使用相对路径时，移动笔记应一起移动其附件目录。手动引用远程图片需要相应网络可用。</p><aside class="note">附件目录设置只接受相对子目录，避免导入时写到意外位置。图片找不到时先核对当前文档路径与图片是否存在，不要把缺失图片当作成功导入。</aside></section><section class="section" id="math" aria-labelledby="math-title"><div class="section-heading"><h2 id="math-title" tabindex="-1">公式与 Mermaid 图表</h2><p>在实时预览中阅读公式和图表，在源码中精确编辑。</p></div><article class="topic"><h3>数学公式</h3><p>新文档优先使用 LaTeX 的行内与独立公式分隔符：</p><div class="code-example"><button type="button" class="copy-code" data-copy-target="math-example" aria-label="复制这段示例">复制</button><pre id="math-example"><code>行内公式：\( E = mc^2 \)
+
+\[
+E = mc^2
+\]</code></pre></div><p>兼容已有的 <code>$…$</code> 和 <code>$$…$$</code>。支持矩阵、cases、align 等常见科学写作结构，以及公式编号、标签和引用；不执行任意 TeX 程序或排版宏包。</p></article><article class="topic"><h3>Mermaid 图表</h3><p>创建语言为 <code>mermaid</code> 的围栏代码块：</p><div class="code-example"><button type="button" class="copy-code" data-copy-target="mermaid-example" aria-label="复制这段示例">复制</button><pre id="mermaid-example"><code>```mermaid
+flowchart LR
+  A[采集资料] --&gt; B[整理笔记]
+  B --&gt; C[建立链接]
+```</code></pre></div><p>切到实时预览查看图表，点击进入源码编辑。渲染失败时保留源码并显示错误，修正语法后重试。</p></article><aside class="note">公式渲染使用内置 MathJax，不需联网。HTML 导出保留公式排版；Word 导出为可编辑原生公式；文档 PDF 当前以 LaTeX 源文保留公式，不能视为与实时预览完全一致。</aside></section><section class="section" id="export" aria-labelledby="export-title"><div class="section-heading"><h2 id="export-title" tabindex="-1">文档导出</h2><p>导出创建另一份文件；保存 Markdown 原文仍使用 Ctrl+S。</p></div><p>入口：<strong>文件 → 导出</strong>，或 <kbd>Ctrl+Shift+E</kbd>。选择格式后指定保存位置；取消不会生成文件。</p><div class="table-scroll" tabindex="0" role="region" aria-label="格式对照表"><table><thead><tr><th scope="col">格式</th><th scope="col">适合做什么</th><th scope="col">需要知道</th></tr></thead><tbody><tr><td>HTML</td><td>浏览器阅读与二次编辑</td><td>公式 SVG 自包含；本地图片需能从文档位置读取</td></tr><tr><td>Word / DOCX</td><td>继续编辑、学术写作与交换文档</td><td>标题、列表和表格为原生 Word 结构；公式为可编辑 OMML</td></tr><tr><td>PDF</td><td>固定版式分享</td><td>当前文档公式保留 LaTeX 源文；图表和复杂版式需检查输出</td></tr></tbody></table></div><p>Word 中公式编号或引用未刷新时，可选中文档后按 <kbd>F9</kbd> 更新域。图片导出失败时核对文件路径与权限，再重试。</p><aside class="note">导图的 SVG / PNG / PDF / XMind 请使用<a href="#mindmap">导图导出入口</a>。导出后检查实际文件，保存对话框出现不代表导出已经完成。</aside></section><section class="section" id="quick-note" aria-labelledby="quick-note-title"><div class="section-heading"><h2 id="quick-note-title" tabindex="-1">快捷便签与窗口</h2><p>临时记录与正式写作分别打开，按自己的习惯设置窗口行为。</p></div><p>通过<strong>文件 → 快捷便签</strong>或默认 <kbd>Alt+W</kbd> 打开便签窗口。默认 <kbd>Alt+S</kbd> 可把 Serein 主窗口唤到前台；这两个全局快捷键都可在快捷键设置中修改或关闭。</p><p>在<strong>设置 → 文件</strong>中调整便签保存格式、是否在任务栏显示，以及主窗口关闭按钮行为：每次询问、最小化到托盘或直接关闭。标题栏空白区域可拖动窗口。</p><aside class="note">关闭窗口前仍需处理未保存内容。快捷键无响应时先检查是否启用、是否与其他软件冲突，以及 Serein 是否仍在运行。</aside></section><section class="section" id="settings" aria-labelledby="settings-title"><div class="section-heading"><h2 id="settings-title" tabindex="-1">设置、主题与快捷键</h2><p>从文件 → 偏好设置进入，也可按 Ctrl+,。</p></div><div class="table-scroll" tabindex="0" role="region" aria-label="分类对照表"><table><thead><tr><th scope="col">分类</th><th scope="col">可以调整</th></tr></thead><tbody><tr><td>通用</td><td>界面语言、默认编辑模式、启动恢复、窗口位置与面板显示</td></tr><tr><td>编辑器</td><td>中英文字体、字号、行高、Tab 缩进、界面字号缩放、面板宽度、标签能力与属性行</td></tr><tr><td>图像</td><td>附件目录、相对 / 绝对路径、地址条和 Windows 路径兼容</td></tr><tr><td>文件</td><td>默认格式与名称、便签、关闭行为、清除上次 Vault 状态</td></tr><tr><td>外观 / 主题菜单</td><td>青霜、青瓷、苔庭标本室、护眼、纸页、雾蓝、深夜；可调整界面密度</td></tr><tr><td>快捷键 / 帮助 → 快捷键</td><td>录入组合键、启用或关闭、恢复单项或全部默认值</td></tr></tbody></table></div><h3>常用默认快捷键</h3><div class="table-scroll" tabindex="0" role="region" aria-label="操作对照表"><table><thead><tr><th scope="col">操作</th><th scope="col">快捷键</th></tr></thead><tbody><tr><td>新建 / 打开文件 / 打开 Vault</td><td>Ctrl+N / Ctrl+O / Ctrl+Shift+O</td></tr><tr><td>保存 / 另存为 / 导出</td><td>Ctrl+S / Ctrl+Shift+S / Ctrl+Shift+E</td></tr><tr><td>快速打开 / 搜索 / 命令面板</td><td>Ctrl+P / Ctrl+F / Ctrl+Shift+P</td></tr><tr><td>源码 / 实时预览</td><td>Ctrl+Alt+P / Ctrl+Alt+R</td></tr><tr><td>撤销 / 重做</td><td>Ctrl+Z / Ctrl+Y 或 Ctrl+Shift+Z</td></tr><tr><td>设置 / 快捷便签 / 唤出主窗口</td><td>Ctrl+, / Alt+W / Alt+S</td></tr></tbody></table></div><p>以上是默认值；已自定义时，以<strong>帮助 → 快捷键</strong>显示的当前绑定为准。</p></section><section class="section" id="safety" aria-labelledby="safety-title"><div class="section-heading"><h2 id="safety-title" tabindex="-1">数据安全、恢复与索引范围</h2><p>区分磁盘原文、尚未保存的工作内容与索引结果。</p></div><article class="topic"><h3>未保存内容与外部修改</h3><p>切换或关闭前处理保存提示。发现未保存恢复副本时，可按对话框选择恢复；恢复后仍是未保存内容，不会自动覆盖磁盘文件。</p><p>其他软件修改了当前文件时，未编辑的文档会同步读取；存在本地未保存内容时会提示冲突。先比较，再选择重新载入、另存为或确认覆盖。</p></article><article class="topic"><h3>索引范围</h3><div class="table-scroll" tabindex="0" role="region" aria-label="范围对照表"><table><thead><tr><th scope="col">范围</th><th scope="col">当前上限</th></tr></thead><tbody><tr><td>可索引类型</td><td>.md、.markdown、.txt</td></tr><tr><td>单层目录显示</td><td>300 项</td></tr><tr><td>Vault 文件索引</td><td>2,000 个文件</td></tr><tr><td>单个索引文件</td><td>1 MB</td></tr><tr><td>索引总内容</td><td>32 MB</td></tr></tbody></table></div><p>隐藏目录及 <code>node_modules</code>、<code>target</code>、<code>build</code>、<code>dist</code>、<code>out</code>、<code>images</code>、<code>logs</code> 等重型目录默认跳过。范围限制影响搜索、反链和图谱的完整性，不等于当前文档无法编辑保存。</p></article><aside class="note">索引不完整时可打开更小的笔记目录；无需移动或删除原始资料来尝试恢复。启动恢复失败时，在<strong>设置 → 文件 → 清除上次 Vault 状态</strong>后重新打开文件夹；这项操作清除恢复入口，不删除笔记。</aside></section><section class="section" id="faq" aria-labelledby="faq-title"><div class="section-heading"><h2 id="faq-title" tabindex="-1">常见问题</h2><p>按现象定位原因，再进行最小恢复操作。</p></div><details class="faq"><summary>写了 UVC，为什么点不了？</summary><p>单独的文字不会自动变成链接。请使用 <code>[UVC](index/UVC_NCM.txt#uvc)</code>；写在正文而非代码块中，实时预览里用 Ctrl / Cmd + 单击跳转。</p></details><details class="faq"><summary>文件打开了，但没跳到标题？</summary><p>检查目标文件是否有 <code>## UVC</code>；锚点不要带标题前面的井号和空格。当前文件内可写 <code>[UVC](#uvc)</code>。</p></details><details class="faq"><summary>链接显示未解析？</summary><p>从当前文件所在目录重新计算相对路径；确认目标文件已存在且保存。同名 Wiki 链接请补路径。目录链接需有 index 或 README 入口文件。</p></details><details class="faq"><summary>反链或图谱没有更新？</summary><p>把来源和目标都保存到同一 Vault，核对链接是否解析。必要时重新打开 Vault 刷新索引；被大小或数量限制跳过的文件不会完整参与关系分析。</p></details><details class="faq"><summary>搜索 #usb 找不到标签？</summary><p>应用搜索中 <code>#</code> 是标题前缀，标签请搜 <code>@usb</code>。正文仍用 <code>#usb</code> 创建标签；同时核对 tags 功能是否启用。</p></details><details class="faq"><summary>图片没有显示或插入失败？</summary><p>先保存文档，再检查图片路径、附件子目录和权限。迁移资料时需要带上图片文件；远程图片还需要网络可用。</p></details><details class="faq"><summary>只看到 --- tags ---？</summary><p>这是实时预览收起的 YAML 属性行。移入鼠标或键盘定位可编辑标签和别名；修改其他属性可切到源码。</p></details><details class="faq"><summary>导图文字或节点看不到？</summary><p>先点击适配窗口，再检查分支是否收起；代码内容用展开详情。极大导图可改用 100% 或调整缩放阅读。</p></details><details class="faq"><summary>Word / PDF 公式和预览不同？</summary><p>DOCX 使用原生可编辑公式；编号域必要时用 F9 更新。文档 PDF 当前保留 LaTeX 源文，需要排版公式时可先使用 HTML 或 DOCX 导出。</p></details><details class="faq"><summary>没有找到手册搜索结果？</summary><p>换用功能名称或更短关键词，例如“链接”“XMind”“公式”。本页搜索不查询 Vault 文件。</p></details><details class="faq"><summary>复制示例失败？</summary><p>页面会提示手动复制，并选中示例文字。可按 Ctrl+C；本手册不会把复制失败显示成成功。</p></details><details class="faq"><summary>启动没有恢复原来的 Vault？</summary><p>确认文件夹仍存在且可访问；在设置 → 文件中清除上次 Vault 状态，再重新打开文件夹。笔记原文件仍保留在磁盘。</p></details></section>        <section class="section" id="lab">
           <div class="section-heading">
-            <h2>7. 练习区</h2>
-            <p>左侧可以直接改 Markdown，右侧会实时显示 Serein 能识别出的标题、标签、路径、链接和属性。</p>
+            <h2>语法练习</h2>
+            <p>在本页修改示例并观察语法结构；不会读取、保存或修改你的本地文件。</p>
           </div>
           <div class="lab">
             <section class="lab-panel">
-              <h3>Markdown 练习</h3>
-              <p class="hint">把示例复制进 Serein，就能得到大纲、搜索、反链、出链、标签、属性和图谱。</p>
-              <div class="snippet-bar">
+              <h3>Markdown 练习</h3><div class="snippet-bar"><button class="button" id="copyButton" type="button">复制练习示例</button><button class="button" id="resetButton" type="button">恢复练习示例</button></div>
+              <p class="hint">要在软件内建立反链，请把示例保存到 Vault，并创建相应的目标文件。</p>
+              <div class="snippet-bar"><button class="button snippet" type="button" data-template="uvc">插入跨文件标题链接</button>
                 <button class="button snippet" type="button" data-template="heading">插入标题</button>
                 <button class="button snippet" type="button" data-template="frontmatter">插入属性</button>
                 <button class="button snippet" type="button" data-template="wiki">插入 Wiki 链接</button>
                 <button class="button snippet" type="button" data-template="path">插入路径链接</button>
                 <button class="button snippet" type="button" data-template="tag">插入标签</button>
               </div>
-              <textarea id="editor" spellcheck="false" aria-label="Serein Markdown 练习"></textarea>
+              <textarea name="practice" id="editor" spellcheck="false" aria-label="Serein Markdown 练习">## UVC
+
+[UVC](index/UVC_NCM.txt#uvc)</textarea>
             </section>
 
             <section class="lab-panel">
               <h3>实时理解结果</h3>
-              <p class="hint">这里不是完整 Markdown 渲染器，重点是帮你理解 Serein 的 Vault 语法会触发哪些功能。</p>
+              <p class="hint">这是简化的语法练习，不验证目标文件是否存在，也不代替编辑器的实际渲染与索引。</p>
               <div class="right-grid">
                 <article class="preview" id="preview" aria-label="Markdown 预览"></article>
                 <aside class="side" aria-label="Vault 识别结果">
@@ -886,185 +111,20 @@ status: active
                   </section>
                   <section class="mini-card">
                     <h3>链接 <span>反链和出链</span></h3>
-                    <ul class="list" id="links"></ul>
+                    <ul class="list" id="lab-links"></ul>
                   </section>
                   <section class="mini-card">
                     <h3>属性 <span>tags / aliases / status</span></h3>
-                    <ul class="list" id="properties"></ul>
+                    <ul class="list" id="lab-properties"></ul>
                   </section>
                 </aside>
               </div>
             </section>
           </div>
-        </section>
-
-        <section class="section" id="images">
-          <div class="section-heading">
-            <h2>8. 图片</h2>
-            <p>可以通过菜单、粘贴或拖拽插入图片。插入图片前，当前文档需要先保存到磁盘。</p>
-          </div>
-          <div class="grid">
-            <article class="card"><h3>附件目录</h3><p>默认是 `./image_ys`，表示复制到当前文档旁边的 `image_ys` 子目录。</p></article>
-            <article class="card"><h3>相对路径</h3><p>更适合迁移 Vault，推荐日常使用。</p></article>
-            <article class="card"><h3>绝对路径</h3><p>依赖当前电脑路径，不建议用于可迁移笔记。</p></article>
-          </div>
-        </section>
-
-        <section class="section" id="search">
-          <div class="section-heading">
-            <h2>9. 搜索与快速打开</h2>
-            <p>快速打开用于切换文件，搜索用于查标题、路径、标签和正文。</p>
-          </div>
-          <div class="grid two">
-            <article class="card">
-              <h3>快速打开</h3>
-              <p>`Ctrl+P` 或 `文件 -> 快速打开`。在当前 Vault 内按标题或路径快速切换文件。</p>
-            </article>
-            <article class="card">
-              <h3>搜索</h3>
-              <p>`Ctrl+F` 或 `编辑 -> 搜索`。左侧搜索支持范围前缀；如果正文里已经选中文字，会自动填入搜索框。</p>
-            </article>
-            <article class="card">
-              <h3>历史搜索</h3>
-              <p>搜索框为空时会显示历史搜索。可以点历史项重新搜索，也可以进入删除模式删除单项或一键清空。</p>
-            </article>
-            <article class="card">
-              <h3>输入边界</h3>
-              <p>搜索框内的 `Ctrl+A` 只选择搜索框内容；复制、粘贴、撤销也优先作用于当前输入框。</p>
-            </article>
-          </div>
-          <table class="kbd-table">
-            <thead><tr><th>输入</th><th>范围</th><th>示例</th></tr></thead>
-            <tbody>
-              <tr><td><code>关键词</code></td><td>全部</td><td><code>Serein</code></td></tr>
-              <tr><td><code>@关键词</code></td><td>标签</td><td><code>@work</code></td></tr>
-              <tr><td><code>/关键词</code></td><td>路径</td><td><code>/docs</code></td></tr>
-              <tr><td><code>#关键词</code></td><td>标题</td><td><code>#Project</code></td></tr>
-              <tr><td><code>:关键词</code></td><td>正文</td><td><code>:build_win</code></td></tr>
-            </tbody>
-          </table>
-        </section>
-
-        <section class="section" id="knowledge">
-          <div class="section-heading">
-            <h2>10. 知识面板</h2>
-            <p>右侧知识面板帮助你理解当前文档与 Vault 其他文档的关系。</p>
-          </div>
-          <div class="grid">
-            <article class="card"><h3>反链</h3><p>哪些文件链接到了当前文件。</p></article>
-            <article class="card"><h3>出链</h3><p>当前文件链接到了哪些文件，包含已解析、未解析和多候选链接。</p></article>
-            <article class="card"><h3>属性</h3><p>显示 YAML frontmatter，例如 tags、aliases、status。</p></article>
-            <article class="card"><h3>图谱</h3><p>查看当前文件附近或整个 Vault 的链接关系。</p></article>
-            <article class="card"><h3>标签</h3><p>列出当前 Vault 中识别到的标签。</p></article>
-            <article class="card"><h3>浮动/停靠</h3><p>知识面板可以从右侧栏脱离，也可以重新停靠。</p></article>
-          </div>
-        </section>
-
-        <section class="section" id="graph">
-          <div class="section-heading">
-            <h2>11. 图谱</h2>
-            <p>图谱依赖真实链接。没有链接时，图谱通常只有当前文件或为空。</p>
-          </div>
-          <div class="grid two">
-            <article class="lesson"><h3>局部图谱</h3><p>围绕当前文件显示：当前文件、当前文件链接出去的文件、链接到当前文件的文件。</p></article>
-            <article class="lesson"><h3>全局图谱</h3><p>显示当前 Vault 的链接关系。可按标签筛选、只看孤立节点、显示未解析链接。</p></article>
-          </div>
-          <div class="warning callout">如果图谱很少，说明文档之间还没有真实链接。先写 `[[Wiki Link]]` 或 `[text](./path.md)`。</div>
-        </section>
-
-        <section class="section" id="settings">
-          <div class="section-heading">
-            <h2>12. 设置与快捷键</h2>
-            <p>设置入口：`文件 -> 偏好设置`、左侧工具栏设置图标或 `Ctrl+,`。</p>
-          </div>
-          <div class="grid">
-            <article class="card"><h3>通用</h3><p>语言、默认编辑模式、启动恢复、窗口位置、侧栏和知识面板显示。</p></article>
-            <article class="card"><h3>文件</h3><p>默认保存格式、默认新文档名称、清除 Vault 状态。</p></article>
-            <article class="card"><h3>编辑器</h3><p>字体、字号、行高、界面缩放、状态浮层、侧栏宽度、知识面板宽度。</p></article>
-            <article class="card"><h3>图像</h3><p>附件目录、图片路径风格、Windows 路径兼容。</p></article>
-            <article class="card"><h3>外观</h3><p>主题和界面密度。</p></article>
-            <article class="card"><h3>快捷键</h3><p>点击快捷键输入框后直接按组合键即可记录，不需要手动输入文字；可禁用、恢复单项或恢复全部。</p></article>
-            <article class="card"><h3>唤出窗口</h3><p>默认 `Alt+S` 可以把 Serein 唤到前台。这个快捷键可以修改，也可以关闭。</p></article>
-            <article class="card"><h3>属性 tags 行</h3><p>可在编辑器设置中显示或隐藏 Rich Edit 的 `--- tags ---` 属性行。</p></article>
-          </div>
-          <table class="kbd-table">
-            <thead><tr><th>功能</th><th>默认快捷键</th></tr></thead>
-            <tbody>
-              <tr><td>新建笔记</td><td><code>Ctrl+N</code></td></tr>
-              <tr><td>打开文件</td><td><code>Ctrl+O</code></td></tr>
-              <tr><td>打开 Vault</td><td><code>Ctrl+Shift+O</code></td></tr>
-              <tr><td>保存</td><td><code>Ctrl+S</code></td></tr>
-              <tr><td>快速打开</td><td><code>Ctrl+P</code></td></tr>
-              <tr><td>命令面板</td><td><code>Ctrl+Shift+P</code></td></tr>
-              <tr><td>唤出 Serein</td><td><code>Alt+S</code></td></tr>
-              <tr><td>Plain / Rich</td><td><code>Ctrl+Alt+P</code> / <code>Ctrl+Alt+R</code></td></tr>
-            </tbody>
-          </table>
-        </section>
-
-        <section class="section" id="export">
-          <div class="section-heading">
-            <h2>13. 导出</h2>
-            <p>导出入口：`文件 -> 导出` 或 `Ctrl+Shift+E`。</p>
-          </div>
-          <div class="grid two">
-            <article class="card"><h3>HTML</h3><p>适合浏览器打开和二次编辑。</p></article>
-            <article class="card"><h3>PDF</h3><p>适合固定版式分享或打印。</p></article>
-          </div>
-          <div class="callout">如果文档包含本地图片，建议先保存当前文档。Serein 需要知道当前文件路径，才能安全读取并嵌入图片。</div>
-        </section>
-
-        <section class="section" id="safety">
-          <div class="section-heading">
-            <h2>14. 数据安全和索引限制</h2>
-            <p>Serein 直接读写本地文件。它会尽量保护未保存修改，但你仍应确认文件路径和操作目标。</p>
-          </div>
-          <div class="grid two">
-            <article class="lesson">
-              <h3>安全保护</h3>
-              <ul>
-                <li>切换文件前有未保存修改会提示。</li>
-                <li>重命名前如果目标文件有未保存修改，会要求先保存。</li>
-                <li>批量更新链接前，如果受影响文件有未保存修改，会要求先保存。</li>
-                <li>当前文件被其他应用修改后，Serein 会在窗口聚焦、回到可见状态或定时检查时同步。</li>
-                <li>删除移动到应用数据回收站，不直接永久删除。</li>
-              </ul>
-            </article>
-            <article class="lesson">
-              <h3>索引限制</h3>
-              <ul>
-                <li>单层目录显示数量限制：300。</li>
-                <li>最多索引文件数：2000。</li>
-                <li>单个索引文件上限：1 MB。</li>
-                <li>总索引内容上限：32 MB。</li>
-              </ul>
-            </article>
-          </div>
-          <div class="callout">外部修改同步：如果当前文档没有未保存内容，磁盘更新会自动读入当前编辑区；如果你正在 Serein 里改同一个文件，Serein 会提示冲突，不会直接覆盖你的未保存内容。</div>
-          <div class="warning callout">不建议把 `node_modules`、`target`、`dist`、日志目录、大图片目录当作 Vault 内容。Serein 会跳过常见重型目录，但最好只打开真正写作目录。</div>
-        </section>
-
-        <section class="section" id="faq">
-          <div class="section-heading">
-            <h2>15. 常见问题</h2>
-            <p>公开用户最容易遇到的问题集中在属性、路径、图片和索引。</p>
-          </div>
-          <div class="grid two">
-            <article class="card"><h3>frontmatter 是什么？</h3><p>文件开头 `---` 到 `---` 之间是属性区，不是正文。`tags` 是标签，`aliases` 是别名，`status` 是自定义状态。</p></article>
-            <article class="card"><h3>路径不知道怎么写</h3><p>看左侧文件树的相对位置。例如 `Projects/Atlas.md` 可以写 `[[Projects/Atlas]]`。</p></article>
-            <article class="card"><h3>图谱很少</h3><p>需要文件之间存在真实链接。先写 `[[Wiki Link]]` 或 Markdown 路径链接。</p></article>
-            <article class="card"><h3>链接未解析</h3><p>确认目标文件在当前 Vault 内，路径正确，目录链接下有 index 或 README。</p></article>
-            <article class="card"><h3>图片插入失败</h3><p>先保存当前文档，再插入图片。未保存文档没有附件目录。</p></article>
-            <article class="card"><h3>启动恢复失败</h3><p>进入 `设置 -> 文件`，点击 `清除上次 Vault 状态`，然后重新打开 Vault。</p></article>
-            <article class="card"><h3>为什么只看到 `--- tags ---`？</h3><p>这是 Rich Edit 把 YAML 属性区收起后的显示。鼠标移到这一行，或从正文第一行按 `↑` 跳上去，就能看到并编辑 tags 和 aliases。</p></article>
-            <article class="card"><h3>为什么搜索 `#project` 没结果？</h3><p>搜索前缀里 `@` 代表标签，`#` 代表标题。要搜标签请用 `@project`；正文里仍然写 `#project` 创建标签。</p></article>
-            <article class="card"><h3>外部工具改了文件怎么办？</h3><p>如果 Serein 当前文档没有未保存修改，会自动同步磁盘内容；如果有未保存修改，会提示冲突，需要你先比较再保存或另存为。</p></article>
-          </div>
-        </section>
-      </main>
-    </div>
-
-    <script>
+        </section><footer class="page-footer"><span>Serein · 本地写作与知识组织</span><a href="#start">返回快速上手 ↑</a></footer></main></div>
+<div class="toast" id="copy-status" role="status" aria-live="polite"></div>
+<style>.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}</style>
+<script>
       const sample = `---
 tags: [project, writing]
 aliases: [Atlas, Project Atlas]
@@ -1090,6 +150,7 @@ Serein 会把 [[Notes/Research|研究笔记]] 记为出链；其他文件链接�
 `;
 
       const snippets = {
+        uvc: "[UVC](index/UVC_NCM.txt#uvc)",
         heading: "\n## 新标题\n\n这里写这一节内容。\n",
         frontmatter: "---\ntags: [idea, draft]\naliases: [短名字]\nstatus: draft\n---\n\n",
         wiki: "[[Folder/Note#标题|显示名称]]",
@@ -1102,8 +163,8 @@ Serein 会把 [[Notes/Research|研究笔记]] 记为出链；其他文件链接�
       const headingsList = document.getElementById("headings");
       const tagsList = document.getElementById("tags");
       const pathsList = document.getElementById("paths");
-      const linksList = document.getElementById("links");
-      const propertiesList = document.getElementById("properties");
+      const linksList = document.getElementById("lab-links");
+      const propertiesList = document.getElementById("lab-properties");
       const copyButton = document.getElementById("copyButton");
       const resetButton = document.getElementById("resetButton");
 
@@ -1335,19 +396,130 @@ Serein 会把 [[Notes/Research|研究笔记]] 记为出链；其他文件链接�
         editor.value = sample;
         update();
       });
-      copyButton.addEventListener("click", () => {
-        try {
-          editor.select();
-          const copied = document.execCommand("copy");
-          copyButton.textContent = copied ? "已复制" : "已选中";
-          setTimeout(() => {
-            copyButton.textContent = "复制练习示例";
-          }, 1200);
-        } catch {
-          editor.select();
-        }
-      });
+      copyButton.addEventListener("click", () => copyText(editor.value, copyButton));
       update();
-    </script>
-  </body>
-</html>
+
+      const root = document.documentElement;
+      const theme = new URLSearchParams(location.search).get("theme");
+      if (theme === "dark" || theme === "light") root.dataset.theme = theme;
+      let statusTimer;
+      const copyLabels = new WeakMap();
+      const copyTimers = new WeakMap();
+      function announce(message) {
+        clearTimeout(statusTimer);
+        const status = document.getElementById("copy-status");
+        status.textContent = message;
+        statusTimer = setTimeout(() => { status.textContent = ""; }, 4500);
+      }
+      async function copyText(text, button) {
+        if (!copyLabels.has(button)) copyLabels.set(button, button.textContent);
+        const label = copyLabels.get(button);
+        clearTimeout(copyTimers.get(button));
+        const target = button.dataset.copyTarget && document.getElementById(button.dataset.copyTarget);
+        function selectText() {
+          if (button === copyButton) { editor.focus(); editor.select(); }
+          else if (target) { const range = document.createRange(); range.selectNodeContents(target); const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range); }
+        }
+        try {
+          if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
+          else { selectText(); if (!document.execCommand("copy")) throw new Error("copy-unavailable"); }
+          button.textContent = "已复制";
+          announce("已复制示例，可粘贴到你的笔记。");
+        } catch {
+          selectText();
+          announce("自动复制未完成。文字已选中，请按 Ctrl+C 或 Cmd+C 手动复制。");
+        }
+        copyTimers.set(button, setTimeout(() => { button.textContent = label; }, 1600));
+      }
+      document.querySelectorAll("[data-copy-target]").forEach(button => {
+        button.addEventListener("click", () => copyText(document.getElementById(button.dataset.copyTarget).textContent, button));
+      });
+      preview.addEventListener("click", event => {
+        if (event.target.closest("a")) { event.preventDefault(); announce("练习区仅展示语法。请在 Serein 笔记中使用链接跳转。"); }
+      });
+      const header = document.querySelector(".topbar");
+      new ResizeObserver(() => {
+        root.style.setProperty("--header-height", `${header.offsetHeight}px`);
+        scheduleActiveSection();
+      }).observe(header);
+      const nav = document.getElementById("manual-nav");
+      const narrow = matchMedia("(max-width: 739px)");
+      const setNav = () => { nav.open = !narrow.matches; };
+      narrow.addEventListener("change", setNav);
+      setNav();
+      const sections = [...document.querySelectorAll("main > .section")];
+      const navLinks = [...nav.querySelectorAll("a")];
+      function activate(id) {
+        navLinks.forEach(link => {
+          if (link.getAttribute("href") === `#${id}`) link.setAttribute("aria-current", "location");
+          else link.removeAttribute("aria-current");
+        });
+      }
+      activate(location.hash.slice(1) || "start");
+      let activeSectionFrame = 0;
+      function scheduleActiveSection() {
+        if (activeSectionFrame) return;
+        activeSectionFrame = requestAnimationFrame(() => {
+          activeSectionFrame = 0;
+          // Use this document's anchor line; an implicit observer root uses the
+          // outer viewport when the manual is embedded in the app's iframe.
+          const anchorLine = parseFloat(getComputedStyle(root).scrollPaddingTop)
+            + parseFloat(getComputedStyle(sections[0]).scrollMarginTop) + 1;
+          let current = sections[0];
+          for (const section of sections) {
+            if (section.getBoundingClientRect().top > anchorLine) break;
+            current = section;
+          }
+          activate(current.id);
+        });
+      }
+      window.addEventListener("scroll", scheduleActiveSection, { passive: true });
+      window.addEventListener("resize", scheduleActiveSection);
+      scheduleActiveSection();
+      function navigate(id) {
+        const section = document.getElementById(id);
+        if (!section) return;
+        if (narrow.matches) nav.open = false;
+        history.replaceState(null, "", `#${id}`);
+        section.scrollIntoView({ behavior: "instant", block: "start" });
+        section.querySelector("h2").focus({ preventScroll: true });
+        activate(id);
+      }
+      navLinks.forEach(link => link.addEventListener("click", event => { event.preventDefault(); navigate(link.hash.slice(1)); }));
+      const search = document.getElementById("manual-search");
+      const results = document.getElementById("search-results");
+      const searchStatus = document.getElementById("search-status");
+      const index = sections.map(section => ({ id: section.id, title: section.querySelector("h2").textContent, text: section.textContent.replace(/\s+/g, " ") }));
+      function updateSearch() {
+        const query = search.value.trim().toLocaleLowerCase();
+        results.replaceChildren();
+        results.hidden = !query;
+        if (!query) { searchStatus.textContent = ""; return; }
+        const words = query.split(/\s+/);
+        const matches = index.filter(item => words.every(word => item.text.toLocaleLowerCase().includes(word)));
+        searchStatus.textContent = matches.length ? `找到 ${matches.length} 个相关章节。` : "没有匹配章节，请尝试更短的关键词。";
+        const message = document.createElement("p"); message.textContent = searchStatus.textContent; results.append(message);
+        matches.forEach(item => {
+          const link = document.createElement("a"); link.href = `#${item.id}`;
+          const title = document.createElement("strong"); title.textContent = item.title;
+          const excerpt = document.createElement("small");
+          const position = item.text.toLocaleLowerCase().indexOf(words[0]);
+          const start = Math.max(0, position - 18);
+          excerpt.textContent = `${start ? "…" : ""}${item.text.slice(start, start + 90)}…`;
+          link.append(title, excerpt);
+          link.addEventListener("click", event => { event.preventDefault(); results.hidden = true; navigate(item.id); });
+          results.append(link);
+        });
+      }
+      search.addEventListener("input", updateSearch);
+      search.addEventListener("focus", () => { if (search.value.trim()) updateSearch(); });
+      document.getElementById("manual-search-form").addEventListener("submit", event => {
+        event.preventDefault(); const first = results.querySelector("a"); if (first) first.click();
+      });
+      search.addEventListener("keydown", event => {
+        if (event.key === "Escape") { event.preventDefault(); search.value = ""; updateSearch(); }
+        if (event.key === "ArrowDown") { const first = results.querySelector("a"); if (first) { event.preventDefault(); first.focus(); } }
+      });
+      document.addEventListener("click", event => { if (!event.target.closest(".search-wrap")) results.hidden = true; });
+      root.classList.add("manual-ready");
+</script></body></html>

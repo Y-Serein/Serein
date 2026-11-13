@@ -136,7 +136,7 @@ export const menuGroups: MenuGroup[] = [
     label: "主题",
     items: [
       { label: "青霜", commandId: "theme.mint" },
-      { label: "v6 青瓷", commandId: "theme.v6" },
+      { label: "青瓷", commandId: "theme.v6" },
       { label: "暖瓷工作台", commandId: "theme.porcelain" },
       { label: "苔庭标本室", commandId: "theme.moss" },
       { label: "护眼", commandId: "theme.eye" },

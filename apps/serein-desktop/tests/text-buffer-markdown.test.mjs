@@ -973,6 +973,16 @@ test("does not reinterpret YAML frontmatter closing fences as Setext headings", 
   }
 });
 
+test("recognizes the first heading when it directly follows YAML frontmatter", () => {
+  for (const title of ["NanoUPS", "vibe-bridge"]) {
+    const markdown = `---\ntags: [docs, process]\nstatus: active\n---\n# ${title}\n`;
+    for (const analysis of [analyze(markdown), analyzeTextBufferMarkdown(markdown)]) {
+      assert.equal(analysis.lines[4].kind, "heading");
+      assert.equal(analysis.lines[4].headingLevel, 1);
+    }
+  }
+});
+
 test("scans links and pipe tables across the full deterministic document", () => {
   const prefix = Array.from({ length: 200 }, (_, index) => (
     `paragraph ${index} [link](./note-${index}.md)`

@@ -7,12 +7,14 @@ type AppDialogHostProps = {
   dialog: AppDialog | null;
   input: string;
   inputRef: RefObject<HTMLInputElement>;
+  validateInput?: (value: string) => string | null;
   onInputChange: (value: string) => void;
   onClose: (result: AppDialogResult) => void;
 };
 
-export function AppDialogHost({ dialog, input, inputRef, onInputChange, onClose }: AppDialogHostProps) {
+export function AppDialogHost({ dialog, input, inputRef, validateInput, onInputChange, onClose }: AppDialogHostProps) {
   const [remember, setRemember] = useState(false);
+  const inputError = dialog?.kind === "input" ? validateInput?.(input) : null;
 
   useEffect(() => {
     setRemember(false);
@@ -31,6 +33,7 @@ export function AppDialogHost({ dialog, input, inputRef, onInputChange, onClose 
         onSubmit={(event) => {
           event.preventDefault();
           if (dialog.kind === "input") {
+            if (inputError) return;
             onClose(input);
             return;
           }
@@ -43,11 +46,16 @@ export function AppDialogHost({ dialog, input, inputRef, onInputChange, onClose 
         </div>
         {dialog.message ? <p className="app-dialog-message">{dialog.message}</p> : null}
         {dialog.kind === "input" ? (
-          <input
-            ref={inputRef}
-            value={input}
-            onChange={(event) => onInputChange(event.target.value)}
-          />
+          <>
+            <input
+              ref={inputRef}
+              value={input}
+              aria-invalid={Boolean(inputError)}
+              aria-describedby={inputError ? "app-dialog-input-error" : undefined}
+              onChange={(event) => onInputChange(event.target.value)}
+            />
+            {inputError ? <p id="app-dialog-input-error" className="app-dialog-message app-dialog-input-error" role="alert">{inputError}</p> : null}
+          </>
         ) : null}
         {dialog.kind === "choice" && dialog.choices ? (
           <div className="app-dialog-choice-list">
@@ -80,7 +88,7 @@ export function AppDialogHost({ dialog, input, inputRef, onInputChange, onClose 
             </Button>
           ) : null}
           {dialog.kind === "choice" ? null : (
-            <Button type="submit" variant={dialog.danger ? "danger" : "primary"} className={dialog.danger ? "app-dialog-danger" : "app-dialog-primary"}>
+            <Button type="submit" disabled={Boolean(inputError)} variant={dialog.danger ? "danger" : "primary"} className={dialog.danger ? "app-dialog-danger" : "app-dialog-primary"}>
               {dialog.confirmLabel}
             </Button>
           )}

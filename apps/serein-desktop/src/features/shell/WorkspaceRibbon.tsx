@@ -1,8 +1,6 @@
+import type {ReactNode} from "react";
 import {
-  Command,
-  FileText,
-  FolderTree,
-  GitBranch,
+  MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
@@ -11,15 +9,16 @@ import {
   Search,
   Settings,
 } from "lucide-react";
-import { IconButton, cx } from "../../shared/ui";
+import { IconButton, PopoverMenu, cx } from "../../shared/ui";
 
 type WorkspaceRibbonProps = {
+  taskControl?: ReactNode;
   sidebarVisible: boolean;
   rightPanelVisible: boolean;
-  vaultMode: boolean;
   graphOpen: boolean;
   labels: {
     aria: string;
+    more: string;
     hideLeftSidebar: string;
     showLeftSidebar: string;
     openVault: string;
@@ -45,9 +44,9 @@ type WorkspaceRibbonProps = {
 };
 
 export function WorkspaceRibbon({
+  taskControl,
   sidebarVisible,
   rightPanelVisible,
-  vaultMode,
   graphOpen,
   labels,
   onToggleSidebar,
@@ -65,36 +64,22 @@ export function WorkspaceRibbon({
       <div className="ribbon-group">
         <IconButton
           className={cx("ribbon-button", sidebarVisible && "active")}
+          aria-pressed={sidebarVisible}
           icon={sidebarVisible ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
           label={sidebarVisible ? labels.hideLeftSidebar : labels.showLeftSidebar}
           onClick={onToggleSidebar}
         />
-        <IconButton
-          className={cx("ribbon-button", vaultMode && "active")}
-          icon={<FolderTree size={18} />}
-          label={labels.openVault}
-          onClick={onOpenVault}
-        />
-        <IconButton
-          className="ribbon-button"
-          icon={<FileText size={18} />}
-          label={labels.quickOpen}
-          onClick={onOpenQuickOpen}
-        />
+
         <IconButton
           className="ribbon-button"
           icon={<Search size={18} />}
           label={labels.search}
           onClick={() => onOpenSearchPanel()}
         />
-        <IconButton
-          className={cx("ribbon-button", graphOpen && "active")}
-          icon={<GitBranch size={18} />}
-          label={graphOpen ? labels.closeGraph : labels.graph}
-          onClick={onOpenGraphPanel}
-        />
+
         <IconButton
           className={cx("ribbon-button", rightPanelVisible && "active")}
+          aria-pressed={rightPanelVisible}
           icon={rightPanelVisible ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}
           label={rightPanelVisible ? labels.hideKnowledgePanel : labels.showKnowledgePanel}
           onClick={onToggleRightPanel}
@@ -102,18 +87,20 @@ export function WorkspaceRibbon({
       </div>
 
       <div className="ribbon-group bottom">
+        {taskControl}
+        <PopoverMenu label={labels.more} side="top" trigger={<MoreHorizontal size={18} />}>
+          {close => <>{[
+            [labels.openVault, onOpenVault], [labels.quickOpen, onOpenQuickOpen],
+            [graphOpen ? labels.closeGraph : labels.graph, onOpenGraphPanel], [labels.commandPalette, onOpenCommandPalette],
+          ].map(([label, action]) => <button key={label as string} type="button" role="menuitem" onClick={() => { (action as () => void)(); close(); }}>{label as string}</button>)}</>}
+        </PopoverMenu>
         <IconButton
           className="ribbon-button new-note-fab"
           icon={<Plus size={18} />}
           label={labels.newNote}
           onClick={onCreateNote}
         />
-        <IconButton
-          className="ribbon-button"
-          icon={<Command size={18} />}
-          label={labels.commandPalette}
-          onClick={onOpenCommandPalette}
-        />
+
         <IconButton
           className="ribbon-button"
           icon={<Settings size={18} />}

@@ -41,6 +41,11 @@
         "ext": ["md", "markdown", "txt"],
         "name": "Markdown/Text",
         "description": "Markdown and text documents"
+      },
+      {
+        "ext": ["xmind"],
+        "name": "XMind Workbook",
+        "description": "XMind mind map (import into Serein)"
       }
     ]
   }

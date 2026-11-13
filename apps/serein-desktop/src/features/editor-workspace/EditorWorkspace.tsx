@@ -16,6 +16,8 @@ type EditorWorkspaceProps = Omit<EditorHostProps, "onApiChange"> & {
   editorSurfaceRef: RefObject<HTMLElement>;
   viewMode: DocumentViewMode;
   onViewModeChange: (mode: DocumentViewMode) => void;
+  onBuildExportImageMap: () => Promise<Record<string, string>>;
+  onApiChange?: (api: MarkdownTextBufferEditorApi | null) => void;
 };
 
 export function EditorWorkspace({
@@ -28,6 +30,8 @@ export function EditorWorkspace({
   editorSurfaceRef,
   viewMode,
   onViewModeChange,
+  onBuildExportImageMap,
+  onApiChange,
   onMarkdownChange,
   onNotice,
   onOpenLink,
@@ -35,6 +39,7 @@ export function EditorWorkspace({
   onImportImages,
   imagePreviewMap,
   editorTabSize,
+  editorScrollMode,
   showImageSourceOnFocus,
   normalizeWindowsImagePaths,
   showFrontmatterTagRow,
@@ -59,11 +64,12 @@ export function EditorWorkspace({
             onCreateWikiLink={onCreateWikiLink}
             onImportImages={onImportImages}
             imagePreviewMap={imagePreviewMap}
+            editorScrollMode={editorScrollMode}
             editorTabSize={editorTabSize}
             showImageSourceOnFocus={showImageSourceOnFocus}
             normalizeWindowsImagePaths={normalizeWindowsImagePaths}
             showFrontmatterTagRow={showFrontmatterTagRow}
-            onApiChange={setEditorApi}
+            onApiChange={api => { setEditorApi(api); onApiChange?.(api); }}
           />
         )}
       </section>
@@ -75,6 +81,8 @@ export function EditorWorkspace({
             editorApi={editorApi}
             imagePreviewMap={imagePreviewMap}
             onViewModeChange={onViewModeChange}
+            onOpenLink={onOpenLink}
+            onBuildExportImageMap={onBuildExportImageMap}
           />
         </Suspense>
       ) : null}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type {
   CSSProperties,
   KeyboardEvent as ReactKeyboardEvent,
@@ -6,21 +6,28 @@ import type {
   ReactNode,
   WheelEvent as ReactWheelEvent,
 } from "react";
-import { Clock3, FileText, Folder, FolderOpen, RotateCcw, Search, Trash2, Edit3 } from "lucide-react";
+import { ArrowUp, MoreHorizontal, Clock3, FileText, Folder, FolderOpen, RotateCcw, Search, Trash2, Edit3 } from "lucide-react";
 import type { LeftPanelTab, VaultIndexStatus } from "../../app/store/appStore";
 import type { AppLanguage, appText } from "../../app/i18n";
 import type { VaultTreeEntry } from "../../app/types";
 import type { Note } from "../../domain/model";
-import { normalizeFilePath } from "../../shared/markdown";
+import { findVaultTreeEntry } from "../../explorer/tree";
+import { FILE_BROWSER_STORAGE_KEY, fileNameParts, readFileBrowserPreferences, sortedEntries, type FileBrowserPreferences } from "./fileBrowser";
+import { extractMarkdownHeadings, normalizeFilePath, parentVaultDir } from "../../shared/markdown";
 import type { OutlineItem } from "../../shared/markdown";
 import type { VaultIndex, VaultIndexedFile, VaultSearchResult } from "../../vault";
 import { searchVaultIndexAsync } from "../../vault";
-import { Button, IconButton, SegmentedTabs, cx } from "../../shared/ui";
+import { Button, IconButton, SegmentedTabs, PopoverMenu, cx } from "../../shared/ui";
+
+import type { SidebarSession } from "./sidebarSession";
 
 type TextBundle = (typeof appText)[AppLanguage];
 
 type VaultSidebarProps = {
+  session: SidebarSession;
   t: TextBundle;
+  english?: boolean;
+  workspaceControl?: (renderRoot: (name?: string) => ReactNode) => ReactNode;
   tab: LeftPanelTab;
   vaultMode: boolean;
   vaultRoot: string | null;
@@ -29,6 +36,7 @@ type VaultSidebarProps = {
   vaultIndexStatus: VaultIndexStatus;
   activeIndexedFile: VaultIndexedFile | null | undefined;
   vaultError: string | null;
+  onRetryVaultRefresh?: () => void;
   vaultRecoveryBlocked: boolean;
   tagFeaturesEnabled: boolean;
   expandedDirs: Set<string>;
@@ -202,6 +210,8 @@ function sidebarSearchResultFromVault(result: VaultSearchResult): SidebarSearchR
 function VaultEntry({
   entry,
   depth,
+  flat = false,
+  sort = "original",
   t,
   expandedDirs,
   selectedVaultDir,
@@ -216,6 +226,8 @@ function VaultEntry({
 }: {
   entry: VaultTreeEntry;
   depth: number;
+  flat?: boolean;
+  sort?: FileBrowserPreferences["sort"];
   t: TextBundle;
   expandedDirs: Set<string>;
   selectedVaultDir: string;
@@ -235,6 +247,7 @@ function VaultEntry({
     ? entry.relativePath === selectedEntryPath
     : (isDirectory ? !activeFilePath && entry.relativePath === selectedVaultDir : entry.path === activeFilePath);
 
+  const [nameStart, nameEnd] = fileNameParts(entry.name);
   return (
     <div className="workspace-entry">
       <div
@@ -250,6 +263,8 @@ function VaultEntry({
         <button
           type="button"
           className="workspace-name"
+          aria-label={entry.name}
+          title={entry.relativePath || entry.name}
           onClick={() => {
             if (isDirectory) {
               onVaultDirectoryClick(entry);
@@ -267,7 +282,7 @@ function VaultEntry({
           <span className="workspace-disclosure" aria-hidden="true">
             {isDirectory ? (entry.loading ? "..." : (expanded ? <FolderOpen size={14} /> : <Folder size={14} />)) : <FileText size={14} />}
           </span>
-          <span className="workspace-label" title={entry.name}>{entry.name}</span>
+          <span className="workspace-label" title={entry.name}><span className="workspace-label-start">{nameStart}</span>{nameEnd && <span className="workspace-label-end">{nameEnd}</span>}</span>
         </button>
         {entry.relativePath ? (
           <div className="workspace-actions">
@@ -282,13 +297,14 @@ function VaultEntry({
       {entry.truncated ? (
         <p className="workspace-entry-note" style={{ "--tree-depth": depth } as CSSProperties}>{t.sidebar.resultLimitReached}</p>
       ) : null}
-      {isDirectory && expanded && entry.children.length ? (
+      {!flat && isDirectory && expanded && entry.children.length ? (
         <div className="workspace-children">
-          {entry.children.map((child) => (
+          {sortedEntries(entry.children, sort).map((child) => (
             <VaultEntry
               key={child.path}
               entry={child}
               depth={depth + 1}
+              sort={sort}
               t={t}
               expandedDirs={expandedDirs}
               selectedVaultDir={selectedVaultDir}
@@ -309,7 +325,10 @@ function VaultEntry({
 }
 
 export function VaultSidebar({
+  session,
   t,
+  english = false,
+  workspaceControl,
   tab,
   vaultMode,
   vaultRoot,
@@ -318,6 +337,7 @@ export function VaultSidebar({
   vaultIndexStatus,
   activeIndexedFile,
   vaultError,
+  onRetryVaultRefresh,
   vaultRecoveryBlocked,
   tagFeaturesEnabled,
   expandedDirs,
@@ -347,15 +367,54 @@ export function VaultSidebar({
   onSelectNote,
   onReturnToEditor,
 }: VaultSidebarProps) {
-  const [searchQuery, setSearchQuery] = useState("");
+  const [visiblePosition, setVisiblePosition] = useState(session.visiblePosition ?? { noteId: activeNote.id, position: 0 });
+  const activeOutlineRef = useRef<HTMLButtonElement>(null);
+  const headingPositions = useMemo(() => extractMarkdownHeadings(activeNote.markdown), [activeNote.markdown]);
+  let activeHeading = headingPositions.length ? 0 : -1;
+  const position = visiblePosition.noteId === activeNote.id ? visiblePosition.position : 0;
+  headingPositions.forEach((heading, index) => { if (heading.start <= position) activeHeading = index; });
+  useEffect(() => {
+    const update = (event: Event) => {
+      const detail = (event as CustomEvent<{ noteId: string; position: number }>).detail;
+      if (detail.noteId === activeNote.id) setVisiblePosition(detail);
+    };
+    window.addEventListener('serein-editor-position', update);
+    return () => window.removeEventListener('serein-editor-position', update);
+  }, [activeNote.id]);
+  useEffect(() => { if (tab === 'outline') activeOutlineRef.current?.scrollIntoView({ block: 'nearest' }); }, [activeHeading, tab]);
+  const [browser, setBrowser] = useState(readFileBrowserPreferences);
+  const browserScroll = useRef<HTMLDivElement>(null);
+  const browserPositions = useRef(session.positions);
+  const scrollKey = tab === "files" ? browser.view : tab;
+  useLayoutEffect(() => {
+    if (browserScroll.current) browserScroll.current.scrollTop = session.positions[scrollKey];
+  }, [scrollKey, session]);
+  useLayoutEffect(() => { session.visiblePosition = visiblePosition; }, [session, visiblePosition]);
+  useEffect(() => {
+    try { window.localStorage.setItem(FILE_BROWSER_STORAGE_KEY, JSON.stringify(browser)); }
+    catch { /* Browsing remains usable when preferences cannot be persisted. */ }
+  }, [browser]);
+  const changeFileView = (view: FileBrowserPreferences["view"]) => {
+    if (view === browser.view) return;
+    browserPositions.current[browser.view] = browserScroll.current?.scrollTop ?? 0;
+    setBrowser(value => ({ ...value, view }));
+    requestAnimationFrame(() => { if (browserScroll.current) browserScroll.current.scrollTop = browserPositions.current[view]; });
+  };
+  const listingFolder = browser.view === "list" ? findVaultTreeEntry(vaultTree, selectedVaultDir) ?? vaultTree : vaultTree;
+  const [searchQuery, setSearchQuery] = useState(session.query);
   const [searchHistory, setSearchHistory] = useState<string[]>(() => readSearchHistory());
   const [searchHistoryDeleteMode, setSearchHistoryDeleteMode] = useState(false);
   const [selectedSearchResultIndex, setSelectedSearchResultIndex] = useState(-1);
+  const selectedResultIndexRef = useRef(-1);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const selectedSearchResultRef = useRef<HTMLButtonElement | null>(null);
-  const handledSearchNavigationSignalRef = useRef(0);
+  const handledSearchNavigationSignalRef = useRef(session.navigationSignal);
   const requestedSearchIndexKeyRef = useRef("");
   const tagSearchRequestIdRef = useRef(0);
+  const [retrySearch, setRetrySearch] = useState(0);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchOwner, setSearchOwner] = useState<{ query: string; index: VaultIndex | null } | null>(null);
+  const [tagOwner, setTagOwner] = useState<{ query: string; index: VaultIndex | null } | null>(null);
   const [searchResults, setSearchResults] = useState<VaultSearchResult[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [tagSearchResults, setTagSearchResults] = useState<VaultSearchResult[]>([]);
@@ -373,9 +432,9 @@ export function VaultSidebar({
       ? searchCurrentDocument(activeNote, effectiveSearchQuery)
       : []
   ), [activeNote, effectiveSearchQuery, hasSidebarSearchIntent, isLocalDocumentSearch]);
-  const vaultSearchResults = useMemo(() => (
-    (searchResults.length ? searchResults : tagSearchResults).map(sidebarSearchResultFromVault)
-  ), [searchResults, tagSearchResults]);
+  const currentResults = searchOwner?.query === searchQuery && searchOwner.index === vaultIndex ? searchResults : [];
+  const currentTagResults = tagOwner?.query === searchQuery && tagOwner.index === vaultIndex ? tagSearchResults : [];
+  const vaultSearchResults = (currentResults.length ? currentResults : currentTagResults).map(sidebarSearchResultFromVault);
   const effectiveSearchResults = isLocalDocumentSearch ? currentDocumentResults : vaultSearchResults;
   const searchScopeLabels = useMemo(() => ({
     title: t.knowledge.searchTitle,
@@ -432,21 +491,36 @@ export function VaultSidebar({
   useEffect(() => {
     if (tab !== "search") return undefined;
     const focusQuery = normalizeSearchHistoryItem(searchFocusQuery);
-    if (focusQuery) {
+    if (focusQuery && searchFocusSignal !== session.focusSignal) {
       setSearchQuery(focusQuery);
       rememberSearchQuery(focusQuery);
     }
 
+    session.focusSignal = searchFocusSignal;
     const frame = window.requestAnimationFrame(() => {
       searchInputRef.current?.focus();
       searchInputRef.current?.select();
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [rememberSearchQuery, searchFocusQuery, searchFocusSignal, tab]);
+  }, [rememberSearchQuery, searchFocusQuery, searchFocusSignal, tab, session]);
 
+  const resultKey = (result: SidebarSearchResult) => JSON.stringify([result.path || activeNote.id, result.line, result.matchedText ?? result.snippet]);
+  const resultKeys = effectiveSearchResults.map(resultKey);
+  const resultSignature = JSON.stringify(resultKeys);
+  const selectSearchResult = (value: number | ((current: number) => number)) => {
+    const index = typeof value === "function" ? value(selectedResultIndexRef.current) : value;
+    selectedResultIndexRef.current = index;
+    setSelectedSearchResultIndex(index);
+    if (resultKeys[index]) session.selectedResult = resultKeys[index];
+  };
+  useLayoutEffect(() => {
+    if (session.query !== searchQuery) session.selectedResult = null;
+    session.query = searchQuery;
+  }, [searchQuery, session]);
   useEffect(() => {
-    setSelectedSearchResultIndex(effectiveSearchResults.length ? 0 : -1);
-  }, [effectiveSearchResults.length, searchQuery]);
+    const remembered = session.selectedResult ? resultKeys.indexOf(session.selectedResult) : -1;
+    selectSearchResult(remembered >= 0 ? remembered : resultKeys.length ? 0 : -1);
+  }, [resultSignature, searchQuery, session]);
 
   useEffect(() => {
     if (!isGlobalVaultSearch || searchPrefix === "@" || tagSearchDisabled || tab !== "search" || !vaultIndex || !hasSidebarSearchIntent) {
@@ -458,6 +532,7 @@ export function VaultSidebar({
     const controller = new AbortController();
     let cancelled = false;
     setSearchLoading(true);
+    setSearchError(null);
     const timeoutId = window.setTimeout(() => {
       searchVaultIndexAsync(vaultIndex, vaultSearchQuery, {
         limit: 60,
@@ -467,12 +542,14 @@ export function VaultSidebar({
       })
         .then((results) => {
           if (cancelled) return;
+          setSearchOwner({ query: searchQuery, index: vaultIndex });
           setSearchResults(results);
         })
         .catch((error) => {
           if (cancelled || controller.signal.aborted) return;
           console.warn("Vault search failed", error);
           setSearchResults([]);
+          setSearchError(searchQuery);
         })
         .finally(() => {
           if (!cancelled) setSearchLoading(false);
@@ -485,6 +562,8 @@ export function VaultSidebar({
       window.clearTimeout(timeoutId);
     };
   }, [
+    retrySearch,
+    searchQuery,
     activeIndexedFile,
     hasSidebarSearchIntent,
     isGlobalVaultSearch,
@@ -532,7 +611,7 @@ export function VaultSidebar({
       setTagSearchLoading(false);
       return;
     }
-    if (searchResults.length > 0) {
+    if (currentResults.length > 0) {
       setTagSearchResults([]);
       setTagSearchLoading(false);
       return;
@@ -541,30 +620,36 @@ export function VaultSidebar({
     const requestId = tagSearchRequestIdRef.current + 1;
     tagSearchRequestIdRef.current = requestId;
     setTagSearchLoading(true);
+    setSearchError(null);
     const timeoutId = window.setTimeout(() => {
       if (tagSearchRequestIdRef.current !== requestId) return;
       onSearchVaultTags(tagQuery)
         .then((results) => {
           if (tagSearchRequestIdRef.current !== requestId) return;
+          setTagOwner({ query: searchQuery, index: vaultIndex });
           setTagSearchResults(results);
         })
         .catch((error) => {
           if (tagSearchRequestIdRef.current !== requestId) return;
           console.warn("Vault tag search failed", error);
           setTagSearchResults([]);
+          setSearchError(searchQuery);
         })
         .finally(() => {
           if (tagSearchRequestIdRef.current === requestId) setTagSearchLoading(false);
         });
     }, 280);
 
-    return () => window.clearTimeout(timeoutId);
+    return () => { tagSearchRequestIdRef.current += 1; window.clearTimeout(timeoutId); };
   }, [
     hasSidebarSearchIntent,
     normalizedSearchQuery,
     onSearchVaultTags,
     searchPrefix,
-    searchResults.length,
+    currentResults.length,
+    retrySearch,
+    searchQuery,
+    vaultIndex,
     tab,
     tagFeaturesEnabled,
     vaultMode,
@@ -598,6 +683,7 @@ export function VaultSidebar({
   useEffect(() => {
     if (searchNavigationSignal <= handledSearchNavigationSignalRef.current) return;
     handledSearchNavigationSignalRef.current = searchNavigationSignal;
+    session.navigationSignal = searchNavigationSignal;
     if (tab !== "search") return;
     if (!effectiveSearchResults.length) {
       searchInputRef.current?.focus();
@@ -608,7 +694,7 @@ export function VaultSidebar({
       ? (searchNavigationDirection > 0 ? -1 : 0)
       : selectedSearchResultIndex;
     const nextIndex = (base + searchNavigationDirection + effectiveSearchResults.length) % effectiveSearchResults.length;
-    setSelectedSearchResultIndex(nextIndex);
+    selectSearchResult(nextIndex);
     openSelectedSearchResult(nextIndex);
   }, [
     effectiveSearchResults.length,
@@ -619,9 +705,22 @@ export function VaultSidebar({
     tab,
   ]);
 
+  const rootSelected = selectedEntryPath !== null
+    ? selectedEntryPath === ""
+    : !activeFilePath && selectedVaultDir === "";
+  const renderRoot = (name?: string) => (
+    <button type="button" className={cx("workspace-root-name", rootSelected && vaultTree && "selected")}
+      title={name || vaultTree?.name || t.sidebar.openLocalFolder}
+      aria-pressed={!!vaultTree && rootSelected}
+      onClick={() => vaultTree ? onVaultDirectoryClick(vaultTree) : onDispatchCommand("file.openVault")}
+      onContextMenu={event => { if (vaultTree) onEntryContextMenu(vaultTree, event); }}>
+      <FolderOpen size={14} aria-hidden="true" />
+      <span>{name || vaultTree?.name || t.sidebar.vault}</span>
+    </button>
+  );
+
   return (
     <aside className="left-rail">
-      <div className="left-rail-scroll">
         <SegmentedTabs
           className="sidebar-tabs"
           label={t.aria.sidebarSections}
@@ -629,31 +728,48 @@ export function VaultSidebar({
           items={sidebarTabs}
           onChange={onTabChange}
         />
+      <div className="sidebar-workspace">
+        {workspaceControl ? workspaceControl(renderRoot) : <div className="workspace-root">{renderRoot()}</div>}
+      </div>
+      <div className="left-rail-scroll" ref={browserScroll} onScroll={event => { session.positions[scrollKey] = event.currentTarget.scrollTop; }}>
+
+
+
 
         {tab === "files" && vaultMode ? (
           <>
-            <div className="workspace-root" title={vaultRoot ?? ""}>
-              <span>{vaultTree?.name ?? t.sidebar.vault}</span>
-              <Button variant="ghost" onClick={() => onDispatchCommand("file.openVault")}>{t.sidebar.open}</Button>
-            </div>
-            {vaultError ? <p className="workspace-error">{vaultError}</p> : null}
-            <nav className="workspace-tree" aria-label={t.sidebar.vaultFiles}>
-              {vaultTree ? (
-                <VaultEntry
-                  entry={vaultTree}
-                  depth={0}
-                  t={t}
-                  expandedDirs={expandedDirs}
-                  selectedVaultDir={selectedVaultDir}
-                  selectedEntryPath={selectedEntryPath}
-                  activeFilePath={activeFilePath}
-                  onOpenMarkdownFile={onOpenMarkdownFile}
-                  onVaultError={onVaultError}
-                  onVaultDirectoryClick={onVaultDirectoryClick}
-                  onRenameVaultEntry={onRenameVaultEntry}
-                  onDeleteVaultEntry={onDeleteVaultEntry}
-                  onEntryContextMenu={onEntryContextMenu}
-                />
+            {vaultError ? <p className="workspace-error" role="alert">{vaultError}{onRetryVaultRefresh ? <> <button type="button" className="ui-button" onClick={onRetryVaultRefresh}>{t.prompts.retryDiskAction}</button></> : null}</p> : null}
+            {browser.view === "list" && listingFolder?.relativePath && <div className="file-browser-location">
+              <button type="button" title={english ? "Parent folder" : "上级目录"} aria-label={english ? "Parent folder" : "上级目录"} onClick={() => {
+                const parent = findVaultTreeEntry(vaultTree, parentVaultDir(listingFolder.relativePath));
+                if (parent) onVaultDirectoryClick(parent);
+              }}><ArrowUp size={14} /></button><span title={listingFolder.relativePath}>{listingFolder.name}</span>
+            </div>}
+            <nav className="workspace-tree" aria-label={t.sidebar.vaultFiles} data-file-view={browser.view}>
+              {listingFolder ? (
+                <>
+                  {listingFolder.loadError && <p className="workspace-entry-note" style={{ "--tree-depth": 0 } as CSSProperties}>{listingFolder.loadError}</p>}
+                  {listingFolder.truncated && <p className="workspace-entry-note" style={{ "--tree-depth": 0 } as CSSProperties}>{t.sidebar.resultLimitReached}</p>}
+                  {sortedEntries(listingFolder.children, browser.sort).map(child => <VaultEntry
+                    key={child.path}
+                    entry={child}
+                    depth={0}
+                    flat={browser.view === "list"}
+                    sort={browser.sort}
+                    t={t}
+                    expandedDirs={expandedDirs}
+                    selectedVaultDir={selectedVaultDir}
+                    selectedEntryPath={selectedEntryPath}
+                    activeFilePath={activeFilePath}
+                    onOpenMarkdownFile={onOpenMarkdownFile}
+                    onVaultError={onVaultError}
+                    onVaultDirectoryClick={onVaultDirectoryClick}
+                    onRenameVaultEntry={onRenameVaultEntry}
+                    onDeleteVaultEntry={onDeleteVaultEntry}
+                    onEntryContextMenu={onEntryContextMenu}
+                  />)}
+                  {!listingFolder.children.length && !listingFolder.loadError && !listingFolder.truncated && <p className="workspace-empty muted" role="status">{listingFolder.loading ? t.sidebar.loadingVault : t.sidebar.emptyVault}</p>}
+                </>
               ) : (
                 <p className="muted">{t.sidebar.loadingVault}</p>
               )}
@@ -683,7 +799,9 @@ export function VaultSidebar({
               <button
                 key={`${item.text}-${index}`}
                 type="button"
-                className={`outline-item level-${item.level}`}
+                ref={index === activeHeading ? activeOutlineRef : undefined}
+                aria-current={index === activeHeading ? "location" : undefined}
+                className={`outline-item level-${item.level}${index === activeHeading ? ' current-heading' : ''}`}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => onOutlineClick(index)}
               >
@@ -699,14 +817,16 @@ export function VaultSidebar({
               <Search size={14} aria-hidden="true" />
               <input
                 ref={searchInputRef}
+                aria-label={t.knowledge.searchPlaceholder}
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
                   if (protectTextInputShortcut(event)) return;
                   if ((event.key === "ArrowDown" || event.key === "ArrowUp") && effectiveSearchResults.length) {
                     event.preventDefault();
                     const direction = event.key === "ArrowDown" ? 1 : -1;
-                    setSelectedSearchResultIndex((current) => {
+                    selectSearchResult((current) => {
                       const base = current < 0 ? 0 : current;
                       return (base + direction + effectiveSearchResults.length) % effectiveSearchResults.length;
                     });
@@ -793,7 +913,11 @@ export function VaultSidebar({
                 </div>
               </section>
             ) : null}
-            <div className="link-list sidebar-search-results">
+            {searchError === searchQuery ? <div className="search-error" role="alert">
+              <p>{english ? "Search could not be completed." : "搜索未完成，请重试。"}</p>
+              <Button onClick={() => setRetrySearch(value => value + 1)}>{english ? "Retry search" : "重新搜索"}</Button>
+            </div> : null}
+            <div className="link-list sidebar-search-results" aria-live="polite">
               {effectiveSearchResults.length ? effectiveSearchResults.map((result, index) => (
                 <button
                   key={result.resultKey}
@@ -802,7 +926,7 @@ export function VaultSidebar({
                   className={cx("link-item search-result-item", index === selectedSearchResultIndex && "selected")}
                   aria-current={index === selectedSearchResultIndex ? "true" : undefined}
                   onClick={() => {
-                    setSelectedSearchResultIndex(index);
+                    selectSearchResult(index);
                     openSearchResult(result);
                   }}
                 >
@@ -819,7 +943,7 @@ export function VaultSidebar({
               ) : !hasSidebarSearchIntent ? (
                 null
               ) : (
-                <p className="muted">{isGlobalVaultSearch && !vaultMode ? t.knowledge.openVaultForGraph : t.knowledge.noSearchResults}</p>
+                searchError === searchQuery ? null : <p className="muted">{isGlobalVaultSearch && !vaultMode ? t.knowledge.openVaultForGraph : t.knowledge.noSearchResults}</p>
               )}
             </div>
           </div>
@@ -846,6 +970,24 @@ export function VaultSidebar({
           </>
         ) : null}
       </div>
+      <footer className="sidebar-footer">
+        <div className="sidebar-footer-content">
+          <PopoverMenu label={english ? "File options" : "文件显示与排序"} side="top" trigger={<MoreHorizontal size={16} />}>
+            {close => <>
+              <div className="menu-section-label">{english ? "View" : "显示方式"}</div>
+              {([['tree', english ? 'Tree' : '树形'], ['list', english ? 'Folder list' : '目录列表']] as const).map(([view, label]) =>
+                <button key={view} type="button" role="menuitemradio" aria-checked={browser.view === view}
+                  onClick={() => { changeFileView(view); close(); }}><span>{label}</span><span aria-hidden="true">{browser.view === view ? '✓' : ''}</span></button>)}
+              <div className="menu-section-label">{english ? "Sort" : "排序方式"}</div>
+              {([['original', english ? 'Default order' : '默认顺序'], ['name', english ? 'Name ascending' : '名称升序'], ['descending', english ? 'Name descending' : '名称降序']] as const).map(([sort, label]) =>
+                <button key={sort} type="button" role="menuitemradio" aria-checked={browser.sort === sort}
+                  onClick={() => { setBrowser(value => ({ ...value, sort })); close(); }}><span>{label}</span><span aria-hidden="true">{browser.sort === sort ? '✓' : ''}</span></button>)}
+              <div role="separator" />
+              <button type="button" role="menuitem" onClick={() => { onDispatchCommand('file.openVault'); close(); }}>{t.sidebar.openLocalFolder}</button>
+            </>}
+          </PopoverMenu>
+        </div>
+      </footer>
     </aside>
   );
 }

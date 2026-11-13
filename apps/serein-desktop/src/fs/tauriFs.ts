@@ -24,6 +24,10 @@ export function readMarkdownFile(path: string) {
   return invoke<MarkdownFileResponse>("read_markdown_file", { path });
 }
 
+export function readXmindFile(path: string) {
+  return invoke<number[]>("read_xmind_file", { path });
+}
+
 export function readInitialOpenFile() {
   return invoke<string | null>("initial_open_file");
 }
@@ -94,7 +98,7 @@ export function clearWorkingCopy() {
   return invoke<void>("clear_working_copy");
 }
 
-export function writeExportFile(path: string, format: "html" | "pdf" | "docx", bytes: number[]) {
+export function writeExportFile(path: string, format: "html" | "pdf" | "docx" | "svg" | "png" | "xmind", bytes: number[]) {
   return invoke<void>("write_export_file", { path, format, bytes });
 }
 

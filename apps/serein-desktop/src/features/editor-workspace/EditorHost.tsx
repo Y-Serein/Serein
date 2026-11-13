@@ -22,6 +22,7 @@ export type EditorHostProps = {
   onImportImages: (files: File[]) => Promise<Array<{ src: string; alt: string }>>;
   imagePreviewMap: Record<string, string>;
   editorTabSize: number;
+  editorScrollMode: "direct" | "standard" | "soft";
   showImageSourceOnFocus: boolean;
   normalizeWindowsImagePaths: boolean;
   showFrontmatterTagRow: boolean;
@@ -43,6 +44,7 @@ export function EditorHost(props: EditorHostProps) {
         onCreateWikiLink={props.onCreateWikiLink}
         onImportImages={props.onImportImages}
         imagePreviewMap={props.imagePreviewMap}
+        editorScrollMode={props.editorScrollMode}
         editorTabSize={props.editorTabSize}
         showImageSourceOnFocus={props.showImageSourceOnFocus}
         normalizeWindowsImagePaths={props.normalizeWindowsImagePaths}

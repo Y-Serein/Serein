@@ -11,7 +11,9 @@ import {
   getOutgoingUnlinkedMentions,
   listVaultTags,
   planVaultLinkRewrite,
+  planVaultDirectoryLinkRewrite,
   rewriteVaultLinksInMarkdown,
+  rewriteVaultLinksForDirectoryMove,
   resolveVaultLinkTarget,
   searchVaultIndex,
   upsertVaultIndexFile,
@@ -26,16 +28,20 @@ import {
   normalizeRichMarkdownEscapes,
   normalizeWikiLinkEscapes,
   parseYamlFrontmatterProperties,
+  rebaseVaultRelativePath,
   resolveMarkdownHeading,
   setYamlPropertyValue,
   yamlFrontmatterPropertyChange,
   splitYamlFrontmatter,
   yamlListValueFromInput,
   yamlPropertyValues,
+  vaultFolderNameCandidate,
+  validateVaultEntryName,
 } from "../.test-dist/shared/markdown.js";
 import { findHeadingIndex } from "../.test-dist/shared/markdown.js";
 import {
   directoryFromResponse,
+  findVaultTreeEntry,
   preserveLoadedDirectoryChildren,
 } from "../.test-dist/explorer/tree.js";
 import {
@@ -146,6 +152,25 @@ test("preserves loaded lazy directory children when refreshing a parent director
   assert.equal(docs.loaded, true);
   assert.equal(docs.children[0].relativePath, "docs/kept.md");
   assert.ok(merged.children.some((entry) => entry.relativePath === "new.md"));
+  assert.equal(findVaultTreeEntry(merged, "docs/kept.md")?.name, "kept.md");
+  assert.equal(findVaultTreeEntry(merged, "missing"), null);
+});
+
+test("creates distinct default folder names and keeps nested selection paths after rename", () => {
+  assert.deepEqual([0, 1, 2].map((index) => vaultFolderNameCandidate("New Folder", index)), [
+    "New Folder", "New Folder 2", "New Folder 3",
+  ]);
+  assert.equal(rebaseVaultRelativePath("docs/old/nested", "docs/old", "docs/new"), "docs/new/nested");
+  assert.equal(rebaseVaultRelativePath("docs/older", "docs/old", "docs/new"), "docs/older");
+});
+
+test("validates portable Vault names before a filesystem operation", () => {
+  assert.equal(validateVaultEntryName("notes.txt", "file"), null);
+  assert.equal(validateVaultEntryName("notes.pdf", "file"), "unsupportedExtension");
+  assert.equal(validateVaultEntryName("CON.txt", "file"), "reservedName");
+  assert.equal(validateVaultEntryName("old/name", "directory"), "invalidCharacters");
+  assert.equal(validateVaultEntryName("images", "directory"), "hiddenFolder");
+  assert.equal(validateVaultEntryName("notes. ", "directory"), "trailingCharacter");
 });
 
 test("resolves wiki links, embeds, headings, markdown links, and directory indexes", () => {
@@ -665,6 +690,70 @@ test("plans and rewrites links when a note is renamed", () => {
   assert.match(rewritten.content, /\[local]\(\.\/New Note\.md#Plan\)/);
   assert.match(rewritten.content, /\[parent]\(New Note\.md\)/);
   assert.match(rewritten.content, /\[alias stays]\(Alias\)/);
+});
+
+test("rewrites file, directory, image and wiki links when a Vault folder is renamed", () => {
+  const index = buildVaultIndex(root, {
+    truncated: false,
+    skippedFiles: 0,
+    files: [
+      file("daily.md", [
+        "---",
+        "reference: \"[[old/Guide]]\"",
+        "---",
+        "[doc](./old/Guide.md#Part)",
+        "[dir](./old/)",
+        "![image](./old/picture.png)",
+        "[[old/Guide#Part|guide]]",
+        "[remote](https://example.com/old/Guide.md)",
+        "[outside](../old/Guide.md)",
+        "[[Alias]]",
+        "`[inline](./old/Guide.md)`",
+        "`[multiline](./old/Guide.md)",
+        "still code`",
+        "`unclosed before fence",
+        "```md",
+        "[example](./old/Guide.md)",
+        "[[old/Guide]]",
+        "```",
+        "[after fence](./old/Guide.md)",
+      ].join("\n")),
+      file("old/Guide.md", [
+        "---",
+        "aliases: [Alias]",
+        "---",
+        "# Guide",
+        "[other](../old/Other.md)",
+        "[near](./Other.md)",
+        "[external](../daily.md)",
+        "[[old/Other]]",
+      ].join("\n")),
+      file("old/Other.md", "# Other"),
+      file("old/index.md", "# Directory"),
+    ],
+  });
+  const plan = planVaultDirectoryLinkRewrite(index, "old", "new");
+  assert.equal(plan.replacementCount, 7);
+
+  const outside = rewriteVaultLinksForDirectoryMove(index, "daily.md", index.filesByRelativePath.get("daily.md").content, "old", "new");
+  assert.match(outside.content, /\[doc]\(\.\/new\/Guide\.md#Part\)/);
+  assert.match(outside.content, /\[dir]\(\.\/new\/\)/);
+  assert.match(outside.content, /!\[image]\(\.\/new\/picture\.png\)/);
+  assert.match(outside.content, /\[\[new\/Guide#Part\|guide]]/);
+  assert.match(outside.content, /https:\/\/example\.com\/old\/Guide\.md/);
+  assert.match(outside.content, /\[outside]\(\.\.\/old\/Guide\.md\)/);
+  assert.match(outside.content, /\[\[Alias]]/);
+  assert.match(outside.content, /reference: "\[\[old\/Guide]]"/);
+  assert.match(outside.content, /`\[inline]\(\.\/old\/Guide\.md\)`/);
+  assert.match(outside.content, /`\[multiline]\(\.\/old\/Guide\.md\)\nstill code`/);
+  assert.match(outside.content, /```md\n\[example]\(\.\/old\/Guide\.md\)\n\[\[old\/Guide]]\n```/);
+  assert.match(outside.content, /\[after fence]\(\.\/new\/Guide\.md\)/);
+
+  const inside = rewriteVaultLinksForDirectoryMove(index, "old/Guide.md", index.filesByRelativePath.get("old/guide.md").content, "old", "new");
+  assert.match(inside.content, /\[other]\(Other\.md\)/);
+  assert.match(inside.content, /\[near]\(\.\/Other\.md\)/);
+  assert.match(inside.content, /\[external]\(\.\.\/daily\.md\)/);
+  assert.match(inside.content, /\[\[new\/Other]]/);
 });
 
 test("normalizes escaped wiki links emitted by rich edit serialization", () => {
