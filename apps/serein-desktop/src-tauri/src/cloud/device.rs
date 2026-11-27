@@ -17,6 +17,9 @@ pub(super) struct DeviceSession {
 pub(super) struct TokenReply { pub status:u16,pub nonce:Option<String>,pub body:Vec<u8> }
 pub(super) trait TokenTransport: Send+Sync {
     fn exchange(&self,endpoint:&str,form:&[(&str,&str)],proof:&str)->Result<TokenReply,String>;
+    fn revoke(&self, endpoint: &str, form: &[(&str, &str)], proof: &str) -> Result<TokenReply, String> {
+        self.exchange(endpoint, form, proof)
+    }
     fn profile(&self,_endpoint:&str,_token:&str)->Result<Value,String>{Err("账号资料暂不可达".into())}
 }
 pub(super) struct HttpTokenTransport(pub Client);
@@ -25,8 +28,18 @@ impl TokenTransport for HttpTokenTransport {
         let reply=self.0.get(endpoint).bearer_auth(token).timeout(Duration::from_secs(10)).send().map_err(|_|"账号信息暂不可达，本地文件仍可编辑")?;
         json_response(reply,65536)
     }
-    fn exchange(&self,endpoint:&str,form:&[(&str,&str)],proof:&str)->Result<TokenReply,String>{
-        let response=self.0.post(endpoint).timeout(Duration::from_secs(10)).header("DPoP",proof).form(form).send()
+    fn exchange(&self, endpoint: &str, form: &[(&str, &str)], proof: &str) -> Result<TokenReply, String> {
+        self.post(endpoint, form, proof, Duration::from_secs(10))
+    }
+
+    fn revoke(&self, endpoint: &str, form: &[(&str, &str)], proof: &str) -> Result<TokenReply, String> {
+        self.post(endpoint, form, proof, Duration::from_secs(4))
+    }
+}
+
+impl HttpTokenTransport {
+    fn post(&self, endpoint: &str, form: &[(&str, &str)], proof: &str, timeout: Duration) -> Result<TokenReply, String> {
+        let response=self.0.post(endpoint).timeout(timeout).header("DPoP",proof).form(form).send()
             .map_err(|_|"暂时无法恢复登录连接，本地内容已保留".to_string())?;
         let status=response.status().as_u16();let nonce=response.headers().get("DPoP-Nonce").and_then(|v|v.to_str().ok()).filter(|v|v.len()<=1024).map(str::to_string);
         let mut body=Vec::new();response.take(65537).read_to_end(&mut body).map_err(|_|"登录响应中断，可稍后自动恢复".to_string())?;
@@ -100,6 +113,35 @@ impl CloudManager {
         }
         Err(DeviceFailure::retry("设备安全证明未完成，可稍后重试"))
     }
+    pub(super) fn revoke_device_session(&self, session: &Session) -> LogoutRevocation {
+        let Some(device) = session.device.as_ref() else {
+            return LogoutRevocation::Unavailable;
+        };
+        let endpoint = format!("{}/oauth/revoke", self.0.cloud_url);
+        let form = [("client_id", DEVICE_CLIENT), ("token", session.refresh_token.as_str())];
+        let mut nonce = device.nonce.clone();
+        for attempt in 0..2 {
+            let Ok(signed) = proof(&device.key, &endpoint, nonce.as_deref()) else {
+                return LogoutRevocation::Unconfirmed;
+            };
+            let Ok(reply) = self.0.token_transport.revoke(&endpoint, &form, &signed) else {
+                return LogoutRevocation::Unconfirmed;
+            };
+            if reply.status == 200 && reply.body.is_empty() {
+                return LogoutRevocation::Processed;
+            }
+            if attempt == 0 && reply.status == 400 && reply.nonce.is_some()
+                && serde_json::from_slice::<Value>(&reply.body)
+                    .is_ok_and(|data| data["error"] == "use_dpop_nonce")
+            {
+                nonce = reply.nonce;
+                continue;
+            }
+            return LogoutRevocation::Unconfirmed;
+        }
+        LogoutRevocation::Unconfirmed
+    }
+
     pub(super) fn exchange_device_code(&self,form:&[(&str,&str)])->Result<Value,String>{
         let key=self.device_key(false)?;
         self.device_exchange(&key,None,form).map(|v|v.0).map_err(|e|e.message)
@@ -127,6 +169,23 @@ mod tests {
 
     struct Transport { calls:AtomicUsize, lose_first:bool, challenge:bool, proofs:Mutex<Vec<String>> }
     impl TokenTransport for Transport {
+        fn revoke(&self, endpoint: &str, form: &[(&str, &str)], signed: &str) -> Result<TokenReply, String> {
+            assert!(endpoint.ends_with("/oauth/revoke"));
+            assert_eq!(form, &[("client_id", DEVICE_CLIENT), ("token", "yrt_fixture-stable")]);
+            self.proofs.lock().unwrap().push(signed.into());
+            let count = self.calls.fetch_add(1, Ordering::SeqCst);
+            if self.lose_first && count == 0 {
+                return Err("fixture lost response".into());
+            }
+            if self.challenge && count == 0 {
+                return Ok(TokenReply {
+                    status: 400, nonce: Some("fixture-nonce".into()),
+                    body: br#"{"error":"use_dpop_nonce"}"#.to_vec(),
+                });
+            }
+            Ok(TokenReply { status: 200, nonce: None, body: Vec::new() })
+        }
+
         fn exchange(&self,_:&str,_:&[(&str,&str)],signed:&str)->Result<TokenReply,String>{
             self.proofs.lock().unwrap().push(signed.into());
             let count=self.calls.fetch_add(1,Ordering::SeqCst);
@@ -149,6 +208,46 @@ mod tests {
         }
     }
     impl Drop for Fixture {fn drop(&mut self){self.manager.0.credential_owner.lock().unwrap().take();fs::remove_dir_all(&self.root).unwrap();}}
+
+    #[test]
+    fn logout_revokes_the_original_device_and_handles_a_nonce_challenge() {
+        let f = Fixture::new(false, true);
+        let context = f.manager.session_context().unwrap();
+        let result = f.manager.logout_for(&context).unwrap();
+        assert!(result.account.is_none());
+        assert_eq!(result.logout_revocation, Some(LogoutRevocation::Processed));
+        assert!(!f.root.join("session.dat").exists());
+        assert!(f.manager.logout_for(&context).is_err());
+        assert_eq!(f.transport.calls.load(Ordering::SeqCst), 2);
+        let proofs = f.transport.proofs.lock().unwrap();
+        assert_ne!(proofs[0], proofs[1]);
+        let decoded = URL_SAFE_NO_PAD.decode(proofs[1].split('.').nth(1).unwrap()).unwrap();
+        let claims: Value = serde_json::from_slice(&decoded).unwrap();
+        assert_eq!(claims["nonce"], "fixture-nonce");
+        assert_eq!(claims["htu"], "https://cloud.yserein.com/oauth/revoke");
+    }
+
+    #[test]
+    fn logout_stays_local_after_a_lost_cloud_response() {
+        let f = Fixture::new(true, false);
+        let result = f.manager.logout_for(&f.manager.session_context().unwrap()).unwrap();
+        assert!(result.account.is_none());
+        assert_eq!(result.logout_revocation, Some(LogoutRevocation::Unconfirmed));
+        assert_eq!(f.transport.calls.load(Ordering::SeqCst), 1);
+        let reopened = CloudManager::new(f.root.clone()).unwrap();
+        assert!(reopened.snapshot().account.is_none());
+    }
+
+    #[test]
+    fn logout_reports_a_local_storage_error_before_sending_revocation() {
+        let f = Fixture::new(false, false);
+        let path = f.root.join("session.dat");
+        fs::remove_file(&path).unwrap();
+        fs::create_dir(&path).unwrap();
+        assert!(f.manager.logout_for(&f.manager.session_context().unwrap()).is_err());
+        assert!(f.manager.snapshot().account.is_some());
+        assert_eq!(f.transport.calls.load(Ordering::SeqCst), 0);
+    }
 
     #[test]
     fn lost_refresh_response_is_recoverable_without_consuming_credentials(){

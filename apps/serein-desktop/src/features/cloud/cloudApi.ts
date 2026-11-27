@@ -17,7 +17,9 @@ export type LocalWorkspace = {
   creation_pending: boolean;
 };
 export type SessionContext = { manager: string; epoch: number; subject: string };
+export type LogoutRevocation = "pending" | "processed" | "unconfirmed" | "unavailable";
 export type CloudSnapshot = {
+  logout_revocation?: LogoutRevocation | null;
   context: SessionContext | null;
   revision: number;
   login_pending: boolean;

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { ChevronDown, Cloud, CloudOff, FolderOpen, Plus, RefreshCw, Settings2, MoreHorizontal, X } from "lucide-react";
 import { Button, IconButton, menuKeyboard } from "../../shared/ui";
-import { AccountDialog, CloudFolders, Login } from "./CloudSettings";
+import { AccountDialog, CloudFolders, CloudLogoutNotice, Login } from "./CloudSettings";
 import { cloudApi, type CloudWorkspace, type LocalWorkspace } from "./cloudApi";
 import { useCloudState, workspaceStatus, workspaceDisplayPath, workspacePathKey, workspaceBinding, linkedWorkspace, connectCloudFolder, bindingStatus, workspaceDestination } from "./workspaceState";
 import "./workspaces.css";
@@ -313,6 +313,7 @@ export function WorkspaceHub({ root, english, onOpen, onCloseWorkspace }: Props)
           else setLogin(true);
         }} disabled={busy.account}>{snapshot.account ? text("退出登录", "Sign out") : text("登录", "Sign in")}</Button>
       </div>
+      {!snapshot.account && <CloudLogoutNotice status={snapshot.logout_revocation} english={english} />}
       {(readError || errors.account || snapshot.error) && <div className="workspace-account-error">
         <details><summary>{readError ? text("账号信息读取失败", "Could not read account")
           : snapshot.reauthentication_required ? text("登录需要恢复", "Sign-in needs attention") : text("账号连接异常", "Account connection issue")}</summary>

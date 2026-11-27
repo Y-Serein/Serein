@@ -65,6 +65,7 @@ impl CloudManager {
         self.save_auth(Some(&session),None)?;
         self.0.session_epoch.store(session.epoch,Ordering::SeqCst);self.0.revision.fetch_add(1,Ordering::SeqCst);
         state.login_completed_generation=Some(generation);state.login_error=None;state.candidate_can_resume=false;state.session=Some(session);state.login_candidate=None;state.login_candidate_saved=false;state.pending=None;state.error=None;state.storage_error=None;state.reauthentication=false;
+        state.logout_revocation = None;
         self.0.refresh.clear_completed();drop(state);Ok(self.snapshot())
     }
 }

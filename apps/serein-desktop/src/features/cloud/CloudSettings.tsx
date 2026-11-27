@@ -25,6 +25,7 @@ import {
   type Challenge,
   type CloudSnapshot,
   type CloudWorkspace,
+  type LogoutRevocation,
 } from "./cloudApi";
 import { useCloudState, bindingStatus, workspaceDisplayPath, linkedWorkspace, connectCloudFolder } from "./workspaceState";
 import "./cloud.css";
@@ -1058,6 +1059,19 @@ export function CloudFolders({
   );
 }
 
+export function CloudLogoutNotice({ status, english }: { status?: LogoutRevocation | null; english: boolean }) {
+  if (!status) return null;
+  const messages = {
+    pending: ["本机已退出，正在确认云端撤销。", "Signed out on this device. Checking cloud revocation."],
+    processed: ["本机已退出，云端已处理会话撤销。", "Signed out on this device. Cloud revocation was processed."],
+    unconfirmed: ["本机已退出，云端撤销尚未确认。", "Signed out on this device. Cloud revocation is unconfirmed."],
+    unavailable: ["本机已退出，此登录记录无法发起云端撤销。", "Signed out on this device. This sign-in record could not request cloud revocation."],
+  };
+  return <p className={status === "unconfirmed" || status === "unavailable" ? "cloud-error" : "cloud-help"} role="status">
+    {messages[status][english ? 1 : 0]}
+  </p>;
+}
+
 export function CloudSettings({ language }: { language: AppLanguage }) {
   const english = language === "en-US";
   const { snapshot, setSnapshot, error: readError } = useCloudState();
@@ -1111,6 +1125,7 @@ export function CloudSettings({ language }: { language: AppLanguage }) {
           />
         )}
       </div>
+      {!snapshot.account && <CloudLogoutNotice status={snapshot.logout_revocation} english={english} />}
       {(error || readError || snapshot.error) && (
         <p className="cloud-error" role="status">
           {error ?? readError ?? snapshot.error}

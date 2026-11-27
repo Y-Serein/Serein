@@ -108,8 +108,18 @@ pub struct Binding {
     #[serde(default, skip_serializing)]
     pub baseline: BTreeMap<String, Baseline>,
 }
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LogoutRevocation {
+    Pending,
+    Processed,
+    Unconfirmed,
+    Unavailable,
+}
+
 #[derive(Default)]
 struct State {
+    logout_revocation: Option<LogoutRevocation>,
     login_candidate: Option<(Session,u64)>,
     login_candidate_saved: bool,
     login_completed_generation: Option<u64>,
@@ -150,6 +160,7 @@ pub struct Snapshot {
     pub login_completed_generation: Option<u64>,
     pub login_error: Option<String>,
     pub login_pending: bool,
+    pub logout_revocation: Option<LogoutRevocation>,
     pub revision: u64,
     pub reauthentication_required: bool,
     pub context: Option<SessionContext>,
@@ -383,6 +394,7 @@ impl CloudManager {
             login_completed_generation:state.login_completed_generation,
             login_error:state.login_error.clone(),
             login_pending: state.login_candidate.is_some(),
+            logout_revocation: state.logout_revocation,
             revision: self.0.revision.load(Ordering::SeqCst),
             reauthentication_required: state.reauthentication || state.session.as_ref().is_some_and(|s| s.refresh_pending)
                 && !self.0.refresh.running.load(Ordering::SeqCst),
@@ -681,25 +693,49 @@ impl CloudManager {
         Ok(next)
     }
 
-    pub fn logout(&self) -> Result<Snapshot, String> {self.logout_inner(None)}
-    pub fn logout_for(&self,expected:&SessionContext)->Result<Snapshot,String>{self.logout_inner(Some(expected))}
-    fn logout_inner(&self,expected:Option<&SessionContext>)->Result<Snapshot,String>{
+    pub fn logout(&self) -> Result<Snapshot, String> {
+        self.clear_login(None)?;
+        Ok(self.snapshot())
+    }
+
+    pub fn logout_for(&self, expected: &SessionContext) -> Result<Snapshot, String> {
+        let (session, epoch) = self.clear_login(Some(expected))?;
+        if let Some(session) = session {
+            let result = self.revoke_device_session(&session);
+            let mut state = self.0.state.lock().unwrap();
+            if self.0.session_epoch.load(Ordering::SeqCst) == epoch && state.session.is_none() {
+                state.logout_revocation = Some(result);
+                self.0.revision.fetch_add(1, Ordering::SeqCst);
+            }
+        }
+        Ok(self.snapshot())
+    }
+
+    fn clear_login(&self, expected: Option<&SessionContext>) -> Result<(Option<Session>, u64), String> {
         let _commit = self.commit_guard()?;
-        if let Some(expected)=expected{self.require_context(expected)?;}
+        if let Some(expected) = expected {
+            self.require_context(expected)?;
+        }
         let mut state = self.0.state.lock().unwrap();
-        self.save_auth(None,None)?;
-        self.0.generation.fetch_add(1,Ordering::SeqCst);
-        state.login_candidate=None;state.candidate_can_resume=false;state.login_candidate_saved=false;state.pending=None;state.challenge=None;
-        self.0.refresh.clear_completed();
-        self.0.session_epoch.fetch_add(1, Ordering::SeqCst);
-        state.session = None;
+        self.save_auth(None, None)?;
+        self.0.generation.fetch_add(1, Ordering::SeqCst);
+        let epoch = self.0.session_epoch.fetch_add(1, Ordering::SeqCst).wrapping_add(1);
+        let session = state.session.take();
+        state.logout_revocation = expected.map(|_| LogoutRevocation::Pending);
+        state.login_candidate = None;
+        state.login_candidate_saved = false;
+        state.login_completed_generation = None;
+        state.login_error = None;
+        state.candidate_can_resume = false;
+        state.pending = None;
+        state.challenge = None;
         state.error = None;
         state.storage_error = None;
         state.reauthentication = false;
-        self.0.revision.fetch_add(1,Ordering::SeqCst);
+        self.0.refresh.clear_completed();
+        self.0.revision.fetch_add(1, Ordering::SeqCst);
         self.0.refresh.wake.notify_all();
-        drop(state);
-        Ok(self.snapshot())
+        Ok((session, epoch))
     }
     fn request(
         &self,
