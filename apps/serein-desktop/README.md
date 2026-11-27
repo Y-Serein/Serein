@@ -5,7 +5,7 @@ Serein is a local-first Markdown writing desktop app.
 ## Highlights
 
 - Tauri 2 desktop shell with React and TypeScript.
-- Milkdown-powered Rich Edit mode plus Plain Edit mode.
+- CodeMirror 6 Rich Edit and Source Edit modes backed by one Markdown buffer.
 - Local Vault browsing with lazy-loaded directory trees.
 - Outline, backlinks, and local graph views.
 - Chinese/English interface language switching.
@@ -27,7 +27,7 @@ Download link placeholder: publish the signed Windows installer after release va
 Expected Windows installer path after packaging:
 
 ```text
-src-tauri\target\release\bundle\nsis\Serein_1.0.1_x64-setup.exe
+src-tauri\target\release\bundle\nsis\Serein_<version>_x64-setup.exe
 ```
 
 ## Development
@@ -38,23 +38,23 @@ Install dependencies:
 npm ci
 ```
 
-Run TypeScript validation:
+Run frontend tests independently:
 
 ```bash
-node node_modules/typescript/lib/tsc.js --noEmit
+npm test
 ```
 
-Build frontend:
+Build the frontend, including TypeScript validation:
 
 ```bash
 npm run build
 ```
 
-Check Tauri/Rust:
+After the frontend build, check Tauri/Rust on Linux:
 
 ```bash
 cd src-tauri
-env CARGO_TARGET_DIR=/tmp/serein-tauri-target cargo check
+env CARGO_TARGET_DIR=/tmp/serein-tauri-target cargo check --locked
 ```
 
 Run the desktop app in development mode only when interactive GUI testing is needed:

@@ -111,6 +111,20 @@ stale field results, select the document and press `F9` to refresh them.
 
 Release downloads will be published here after Windows packaging is verified.
 
+## Continuous integration
+
+The [desktop CI workflow](.github/workflows/ci.yml) runs on Ubuntu 24.04 for
+pull requests to `main` and pushes to `main`. It can also be run manually in
+[GitHub Actions](https://github.com/Y-Serein/Serein/actions).
+
+- **Frontend tests** installs from `package-lock.json` and runs `npm test`.
+- **Frontend build and Tauri check** builds the Vite frontend with TypeScript
+  validation, then runs `cargo check --locked` for the Tauri application.
+
+Both jobs use the pinned development-container toolchain versions.
+Windows packaging and native WebView2 validation use the separate Windows
+process below.
+
 ## Containerized development environment
 
 The repository includes a reproducible Linux/WSL development container. It is
@@ -166,25 +180,21 @@ rustc --version
 cargo --version
 
 cd apps/serein-desktop
-npm run test
-npm run typecheck
+npm test
 npm run build
 
 cd src-tauri
-cargo check
+cargo check --locked
 ```
 
-The same checks can be launched from the host in one command:
+From the repository root, use either container command to run a job separately:
 
 ```bash
-./scripts/dev_container.sh bash -lc '
-  set -e
-  cd /workspace/apps/serein-desktop
-  npm run test
-  npm run typecheck
-  npm run build
-  cd src-tauri
-  cargo check
+./scripts/dev_container.sh bash -c 'cd apps/serein-desktop && npm test'
+./scripts/dev_container.sh bash -c '
+  cd apps/serein-desktop &&
+  npm run build &&
+  cargo check --locked --manifest-path src-tauri/Cargo.toml
 '
 ```
 
@@ -229,8 +239,7 @@ host operating system before running the checks:
 ```bash
 cd apps/serein-desktop
 npm ci
-npm run test
-npm run typecheck
+npm test
 npm run build
 ```
 
@@ -238,19 +247,23 @@ For Linux Tauri static checking:
 
 ```bash
 cd apps/serein-desktop/src-tauri
-env CARGO_TARGET_DIR=/tmp/serein-tauri-target cargo check
+env CARGO_TARGET_DIR=/tmp/serein-tauri-target cargo check --locked
 ```
 
 ## Windows release packaging
 
 The Dev Container does not replace Windows Tauri/WebView2 validation or produce
-the final Windows installer. Windows release packaging must be run from Windows
-PowerShell with Windows-side dependencies:
+the final Windows installer. From the repository root in Windows PowerShell,
+run:
 
 ```powershell
 .\scripts\build_windows.ps1
 ```
 
 After Windows dependencies have been installed once, `-SkipInstall` can be used
-for repeat builds. Do not use `-SkipInstall` with `node_modules` created from
-WSL/Linux.
+for repeat builds with the same dependency lockfile. Use Windows-installed
+dependencies.
+
+For each installer handed off, record the source commit, any working-tree
+changes included in the build, and the installer's SHA-256. The version in
+the filename may be shared by multiple builds.
